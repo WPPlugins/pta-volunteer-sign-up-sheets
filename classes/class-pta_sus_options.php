@@ -112,6 +112,7 @@ class PTA_SUS_Options {
         add_settings_field('detailed_reminder_admin_emails', __('Detailed Reminder Notifications?', 'pta_volunteer_sus'), array($this, 'detailed_reminder_admin_emails_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_expired_tasks', __('Show Expired Tasks?', 'pta_volunteer_sus'), array($this, 'show_expired_tasks_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('clear_expired_signups', __('Automatically clear expired signups?', 'pta_volunteer_sus'), array($this, 'clear_expired_signups_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+	    add_settings_field('show_remaining_slots_csv_export', __('Show remaining slots on sheet CSV exports?', 'pta_volunteer_sus'), array($this, 'show_remaining_slots_csv_export_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('enable_signup_search', __('Enable Sign-up form live search?', 'pta_volunteer_sus'), array($this, 'enable_signup_search_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('signup_search_tables', __('Live Search Tables', 'pta_volunteer_sus'), array($this, 'signup_search_tables_select'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('hide_donation_button', __('Hide donation button?', 'pta_volunteer_sus'), array($this, 'hide_donation_button_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
@@ -121,6 +122,7 @@ class PTA_SUS_Options {
         add_settings_section('pta_volunteer_email', __('Email Settings', 'pta_volunteer_sus'), array($this, 'pta_volunteer_email_description'), 'pta_volunteer_sus_email');
         add_settings_field('from_email', __('FROM email:', 'pta_volunteer_sus'), array($this, 'from_email_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
         add_settings_field('replyto_email', __('Reply-To email:', 'pta_volunteer_sus'), array($this, 'replyto_email_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
+	    add_settings_field('replyto_chairs', __('Reply-To Chairs?', 'pta_volunteer_sus'), array($this, 'replyto_chairs_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
         add_settings_field('cc_email', __('CC email:', 'pta_volunteer_sus'), array($this, 'cc_email_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
         add_settings_field('confirmation_email_subject', __('Confirmation email subject:', 'pta_volunteer_sus'), array($this, 'confirmation_email_subject_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
         add_settings_field('confirmation_email_template', __('Confirmation email template:', 'pta_volunteer_sus'), array($this, 'confirmation_email_template_textarea_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
@@ -134,6 +136,7 @@ class PTA_SUS_Options {
 	    add_settings_field('individual_emails', __('Separate CC/BCC to individual TO emails?', 'pta_volunteer_sus'), array($this, 'individual_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 	    add_settings_field('admin_clear_emails', __('Send emails when clear from admin?', 'pta_volunteer_sus'), array($this, 'admin_clear_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 	    add_settings_field('no_chair_emails', __('Disable chair emails?', 'pta_volunteer_sus'), array($this, 'no_chair_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
+	    add_settings_field('disable_emails', __('Disable ALL emails?', 'pta_volunteer_sus'), array($this, 'disable_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 
         // Integration Settings
         register_setting( 'pta_volunteer_sus_integration_options', 'pta_volunteer_sus_integration_options', array($this, 'pta_sus_validate_integration_options') );
@@ -237,7 +240,8 @@ class PTA_SUS_Options {
             'use_divs' => 'bool',
             'disable_css' => 'bool',
             'show_full_name' => 'bool',
-            'suppress_duplicates' => 'bool'
+            'suppress_duplicates' => 'bool',
+            'show_remaining_slots_csv_export' => 'bool'
     		);
     	return $this->validate_options($inputs, $fields, $options);
     }
@@ -260,6 +264,8 @@ class PTA_SUS_Options {
 		    'individual_emails' => 'bool',
             'admin_clear_emails' => 'bool',
 		    'no_chair_emails' => 'bool',
+            'disable_emails' => 'bool',
+            'replyto_chairs' => 'bool',
     		);
     	return $this->validate_options($inputs, $fields, $options);
     }
@@ -672,6 +678,18 @@ class PTA_SUS_Options {
         <?php
         echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Automatically clears expired signups from the database (runs with hourly CRON function). Expired signups are not counted in the Filled Spots column.', 'pta_volunteer_sus').'</em>';
     }
+    
+    public function show_remaining_slots_csv_export_checkbox() {
+	    if(isset($this->main_options['show_remaining_slots_csv_export']) && true === $this->main_options['show_remaining_slots_csv_export']) {
+		    $checked = 'checked="checked"';
+	    } else {
+		    $checked = '';
+	    }
+	    ?>
+        <input name="pta_volunteer_sus_main_options[show_remaining_slots_csv_export]" type="checkbox" value="1" <?php echo $checked; ?> />
+	    <?php
+	    echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Check this to show remaining spots for a task as rows in the sheet CSV export (previous default behavior). Uncheck to only show rows for filled spots.', 'pta_volunteer_sus').'</em>';
+    }
 
     public function hide_donation_button_checkbox() {
         if(isset($this->main_options['hide_donation_button']) && true === $this->main_options['hide_donation_button']) {
@@ -743,6 +761,30 @@ class PTA_SUS_Options {
         <input name="pta_volunteer_sus_email_options[no_chair_emails]" type="checkbox" value="1" <?php echo $checked; ?> />
 		<?php
 		echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('If checked, sign-up and clear emails will NOT get copied to chairs/contacts.', 'pta_volunteer_sus').'</em>';
+	}
+	
+	public function disable_emails_checkbox() {
+		if(isset($this->email_options['disable_emails']) && true === $this->email_options['disable_emails']) {
+			$checked = 'checked="checked"';
+		} else {
+			$checked = '';
+		}
+		?>
+        <input name="pta_volunteer_sus_email_options[disable_emails]" type="checkbox" value="1" <?php echo $checked; ?> />
+		<?php
+		echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('If checked, ALL emails will be disabled (including reminder emails). Useful if you want to clear and manually sign up users without emails being sent (when making corrections, for example). Reminders will start to get checked and sent again after you turn this off.', 'pta_volunteer_sus').'</em>';
+	}
+	
+	public function replyto_chairs_checkbox() {
+		if(isset($this->email_options['replyto_chairs']) && true === $this->email_options['replyto_chairs']) {
+			$checked = 'checked="checked"';
+		} else {
+			$checked = '';
+		}
+		?>
+        <input name="pta_volunteer_sus_email_options[replyto_chairs]" type="checkbox" value="1" <?php echo $checked; ?> />
+		<?php
+		echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('If checked, Chair emails will be set as the reply-to address in notification emails. Above reply-to email will be ignored when this is checked.', 'pta_volunteer_sus').'</em>';
 	}
 	
 	public function suppress_duplicates_checkbox() {

@@ -18,6 +18,7 @@ class PTA_SUS_Public {
     public $success;
     public $errors;
     public $messages;
+    private $cleared;
     private $messages_displayed = false;
 	private $errors_displayed = false;
     private $task_item_header;
@@ -42,6 +43,9 @@ class PTA_SUS_Public {
 	private $show_time;
 	private $phone_required;
 	private $show_full_name = false;
+	private $show_phone = false;
+	private $shortcode_id = false;
+	private $show_headers = true;
     
     public function __construct() {
         $this->data = new PTA_SUS_Data();
@@ -150,6 +154,7 @@ class PTA_SUS_Public {
         $this->messages = '';
         $this->messages_displayed = false; // reset
 	    $this->errors_displayed = false; // reset
+	    $this->cleared = false;
         
         // Process Sign-up Form
         if ($this->submitted) {
@@ -165,86 +170,97 @@ class PTA_SUS_Public {
                 $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Oops! You filled in the spambot field. Please leave it blank and try again.', 'pta_volunteer_sus'), 'spambot_error_message' ).'</p>';
                 return;
             }
+	
+	        // Give other plugins a chance to modify signup data
+	        $posted = apply_filters('pta_sus_signup_posted_values', $_POST);
 
-            $task = $this->data->get_task(intval($_POST['signup_task_id']));
+            $task = $this->data->get_task(intval($posted['signup_task_id']));
 	        $sheet = $this->data->get_sheet(intval($task->sheet_id));
 	        
 	        $details_required = isset($task->details_required) && "YES" == $task->details_required;
 
             //Error Handling
             if (
-                empty($_POST['signup_firstname'])
-                || empty($_POST['signup_lastname'])
-                || empty($_POST['signup_email'])
-                || empty($_POST['signup_validate_email'])
-                || (false == $this->main_options['no_phone'] && empty($_POST['signup_phone']) && $this->phone_required)
-                || ("YES" == $task->need_details && $details_required && (!isset($_POST['signup_item']) || empty($_POST['signup_item'])))
-                || ("YES" == $task->enable_quantities && !isset($_POST['signup_item_qty']))
+                empty($posted['signup_firstname'])
+                || empty($posted['signup_lastname'])
+                || empty($posted['signup_email'])
+                || empty($posted['signup_validate_email'])
+                || (false == $this->main_options['no_phone'] && empty($posted['signup_phone']) && $this->phone_required)
+                || ("YES" == $task->need_details && $details_required && (!isset($posted['signup_item']) || empty($posted['signup_item'])))
+                || ("YES" == $task->enable_quantities && !isset($posted['signup_item_qty']))
             ) {
                 $this->err++;
                 $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Please complete all required fields.', 'pta_volunteer_sus'), 'required_fields_error_message' ).'</p>';
             }
 
             // Check for non-allowed characters
-            elseif (! $this->data->check_allowed_text(stripslashes($_POST['signup_firstname'])))
+            elseif (! $this->data->check_allowed_text(stripslashes($posted['signup_firstname'])))
                 {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Invalid Characters in First Name!  Please try again.', 'pta_volunteer_sus'), 'firstname_error_message' ).'</p>';
                 }
-            elseif (! $this->data->check_allowed_text(stripslashes($_POST['signup_lastname'])))
+            elseif (! $this->data->check_allowed_text(stripslashes($posted['signup_lastname'])))
                 {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Invalid Characters in Last Name!  Please try again.', 'pta_volunteer_sus'), 'lastname_error_message' ).'</p>';
                 }
-            elseif ( !is_email( trim($_POST['signup_email']) ) )
+            elseif ( !is_email( trim($posted['signup_email']) ) )
                 {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Invalid Email!  Please try again.', 'pta_volunteer_sus'), 'email_error_message' ).'</p>';
                 }
-            elseif ( trim($_POST['signup_email']) != trim($_POST['signup_validate_email'])  )
+            elseif ( trim($posted['signup_email']) != trim($posted['signup_validate_email'])  )
                 {
 	            $this->err++;
 	            $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Email and Confirmation Email do not match!  Please try again.', 'pta_volunteer_sus'), 'confirmation_email_error_message' ).'</p>';
                 }
-            elseif (false == $this->main_options['no_phone'] && preg_match("/[^0-9\-\.\(\)\ \+]/", $_POST['signup_phone']))
+            elseif (false == $this->main_options['no_phone'] && preg_match("/[^0-9\-\.\(\)\ \+]/", $posted['signup_phone']))
                 {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Invalid Characters in Phone Number!  Please try again.', 'pta_volunteer_sus'), 'phone_error_message' ).'</p>';
                 }
-            elseif ( "YES" == $task->need_details && ! $this->data->check_allowed_text(stripslashes($_POST['signup_item'])))
+            elseif ( "YES" == $task->need_details && ! $this->data->check_allowed_text(stripslashes($posted['signup_item'])))
                 {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Invalid Characters in Signup Item!  Please try again.', 'pta_volunteer_sus'), 'item_details_error_message' ).'</p>';
                 }
-            elseif ( "YES" == $task->enable_quantities && (! $this->data->check_numbers($_POST['signup_item_qty']) || (int)$_POST['signup_item_qty'] < 1 || (int)$_POST['signup_item_qty'] > $this->data->get_available_qty($task->id, $_POST['signup_date'], $task->qty) ) )
+            elseif ( "YES" == $task->enable_quantities && (! $this->data->check_numbers($posted['signup_item_qty']) || (int)$posted['signup_item_qty'] < 1 || (int)$posted['signup_item_qty'] > $this->data->get_available_qty($task->id, $posted['signup_date'], $task->qty) ) )
                 {
                     $this->err++;
-                    $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', sprintf(__('Please enter a number between 1 and %d for Item QTY!', 'pta_volunteer_sus'), (int)$this->data->get_available_qty($task->id, $_POST['signup_date'], $task->qty), 'item_quantity_error_message' ).'</p>');
+                    $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', sprintf(__('Please enter a number between 1 and %d for Item QTY!', 'pta_volunteer_sus'), (int)$this->data->get_available_qty($task->id, $posted['signup_date'], $task->qty), 'item_quantity_error_message' ).'</p>');
                 }
-            elseif (!$this->data->check_date($_POST['signup_date']))
+            elseif (!$this->data->check_date($posted['signup_date']))
                 {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Hidden signup date field is invalid!  Please try again.', 'pta_volunteer_sus'), 'signup_date_error_message' ).'</p>';
                 }
-            // If no errors so far, Check for duplicate signups if not allowed
-            if (!$this->err && 'NO' == $task->allow_duplicates) {
-                if( $this->data->check_duplicate_signup( $_POST['signup_task_id'], $_POST['signup_date'], $_POST['signup_firstname'], $_POST['signup_lastname']) ) {
-                    $this->err++;
-                    $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('You are already signed up for this task!', 'pta_volunteer_sus'), 'signup_duplicate_error_message' ).'</p>';
-                }
+            // Allow extensions to bypass duplicate checks
+	        $perform_duplicate_checks = apply_filters('pta_sus_perform_duplicate_checks', true, $task, $sheet);
+            if($perform_duplicate_checks) {
+	            // If no errors so far, Check for duplicate signups if not allowed
+	            if (!$this->err && 'NO' == $task->allow_duplicates) {
+		            if( $this->data->check_duplicate_signup( $posted['signup_task_id'], $posted['signup_date'], $posted['signup_firstname'], $posted['signup_lastname']) ) {
+			            $this->err++;
+			            $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('You are already signed up for this task!', 'pta_volunteer_sus'), 'signup_duplicate_error_message' ).'</p>';
+		            }
+	            }
+	            if (!$sheet->duplicate_times && !$this->err && $this->data->check_duplicate_time_signup($sheet, $task, $posted['signup_date'], $posted['signup_firstname'], $posted['signup_lastname'])) {
+		            $this->err++;
+		            $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('You are already signed up for another task in this time frame!', 'pta_volunteer_sus'), 'signup_duplicate_time_error_message' ).'</p>';
+	            }
             }
-            if (!$sheet->duplicate_times && !$this->err && $this->data->check_duplicate_time_signup($sheet, $task, $_POST['signup_date'], $_POST['signup_firstname'], $_POST['signup_lastname'])) {
-                    $this->err++;
-                    $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('You are already signed up for another task in this time frame!', 'pta_volunteer_sus'), 'signup_duplicate_time_error_message' ).'</p>';
-            }
+            
             // Add Signup
             if (!$this->err) {
-                do_action( 'pta_sus_before_add_signup', $_POST,$_POST['signup_task_id']);
-                $signup_id=$this->data->add_signup($_POST,$_POST['signup_task_id']);
+            	$signup_task_id = $posted['signup_task_id'];
+            	
+                do_action( 'pta_sus_before_add_signup', $posted, $signup_task_id);
+                $signup_id=$this->data->add_signup($posted,$signup_task_id);
                 if ( $signup_id === false) {
                     $this->err++;
                     $this->errors .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('Error adding signup record.  Please try again.', 'pta_volunteer_sus'), 'add_signup_database_error_message' ).'</p>';
                 } else {
+	                do_action( 'pta_sus_after_add_signup', $posted,$posted['signup_task_id'], $signup_id);
                     if(!class_exists('PTA_SUS_Emails')) {
                         include_once(dirname(__FILE__).'/class-pta_sus_emails.php');
                     }
@@ -280,6 +296,8 @@ class PTA_SUS_Public {
 			    $cleared = $this->data->delete_signup((int)$_GET['signup_id']);
 			    if ($cleared) {
 				    $this->messages .= '<p class="pta-sus updated">'.apply_filters( 'pta_sus_public_output', __('Signup Cleared', 'pta_volunteer_sus'), 'signup_cleared_message' ).'</p>';
+				    $this->cleared = true;
+				    do_action('pta_sus_signup_cleared', $signup);
 			    } else {
 				    $this->messages .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __('ERROR clearing signup!', 'pta_volunteer_sus'), 'error_clearing_signup_message' ).'</p>';
 			    }
@@ -410,14 +428,36 @@ class PTA_SUS_Public {
 			    $return .= '<p class="pta-sus error">'.apply_filters( 'pta_sus_public_output', __("You don't have permission to view this page.", 'pta_volunteer_sus'), 'no_permission_to_view_error_message' ).'</p>';
 			    return $return;
 		    }
+		    
+		    // check if there are any future dates for the sheet
+		    $future_dates = false;
+		    if($this->date && $this->date >= current_time('Y-m-d')) {
+			    $task_dates = array($this->date);
+			    $future_dates = true;
+		    } else {
+			    $task_dates = $this->data->get_all_task_dates($sheet->id);
+			    foreach ($task_dates as $tdate) {
+				    if($tdate >= current_time('Y-m-d') || "0000-00-00" == $tdate) {
+					    $future_dates = true;
+					    break;
+				    }
+			    }
+		    }
+		    
 		    // Allow extensions to choose if they want to show header info if not on the main volunteer page
-		    $show_headers = apply_filters( 'pta_sus_show_sheet_headers', $show = false, $sheet );
+		    $this->show_headers = apply_filters( 'pta_sus_show_sheet_headers', $this->show_headers, $sheet );
 		    $return .= apply_filters( 'pta_sus_before_display_single_sheet', '', $sheet );
+		
+		    // Show the view all link only if no sheet ID is specified within the shortcode
+		    if($this->shortcode_id !== $id) {
+			    $view_all_text = apply_filters('pta_sus_public_output', __('&laquo; View all Sign-up Sheets', 'pta_volunteer_sus'), 'view_all_sheets_link_text');
+			    $view_all_url = apply_filters('pta_sus_view_all_sheets_url', $this->all_sheets_uri, $sheet);
+			    $return .= '<p><a class="pta-sus-link view-all" href="'.esc_url($view_all_url).'">'.esc_html( $view_all_text ).'</a></p>';
+		    }
+		    
 		    // *****************************************************************************
-		    // If it's not the main
-		    // volunteer page, then change the header info -- don't show "view all..." and
-		    // don't show title and chair... instead just make a simple heading
-		    if ( is_page( $this->main_options['volunteer_page_id'] ) || $show_headers ) {
+		    // Show headers only if show_headers is true
+		    if ( $this->show_headers ) {
 			    // AFTER MAKING PTA MEMBER DIRECTORY A CLASS, WE CAN ALSO CHECK IF IT EXISTS
 			    if( isset($this->integration_options['enable_member_directory']) && true === $this->integration_options['enable_member_directory'] && function_exists('pta_member_directory_init') && '' != $sheet->position ) {
 				    // Create Contact Form link
@@ -450,10 +490,8 @@ class PTA_SUS_Public {
 			    }
 			
 			    $display_chair = apply_filters( 'pta_sus_display_chair_contact', $display_chair, $sheet );
-			    $view_all_text = apply_filters('pta_sus_public_output', __('&laquo; View all Sign-up Sheets', 'pta_volunteer_sus'), 'view_all_sheets_link_text');
-			    $view_all_url = apply_filters('pta_sus_view_all_sheets_url', $this->all_sheets_uri, $sheet);
+			    
 			    $return .= '
-                        <p><a class="pta-sus-link view-all" href="'.esc_url($view_all_url).'">'.esc_html( $view_all_text ).'</a></p>
                         <div class="pta-sus-sheet">
                             <h2>'.esc_html($sheet->title).'</h2>
                     ';
@@ -482,24 +520,11 @@ class PTA_SUS_Public {
 		
 		    // Sheet Details
 		    if (!$this->submitted || $this->success || $this->err) {
-			    $future_dates = false;
-			    if($this->date && $this->date >= current_time('Y-m-d')) {
-			    	$task_dates = array($this->date);
-			    	$future_dates = true;
-			    } else {
-				    $task_dates = $this->data->get_all_task_dates($sheet->id);
-				    foreach ($task_dates as $tdate) {
-					    if($tdate >= current_time('Y-m-d') || "0000-00-00" == $tdate) {
-						    $future_dates = true;
-						    break;
-					    }
-				    }
-			    }
 			
 			    // Make sure there are some future dates before showing anything
 			    if($future_dates) {
-				    // Only show details if there is something to show
-				    if('' != $sheet->details) {
+				    // Only show details if there is something to show, and show headers is true
+				    if('' != $sheet->details && $this->show_headers) {
 					    $return .= '<h3 class="pta-sus details-header">'.apply_filters( 'pta_sus_public_output', __('DETAILS:', 'pta_volunteer_sus'), 'sheet_details_heading' ).'</h3>';
 					    $return .= wp_kses_post($sheet->details);
 				    }
@@ -555,6 +580,8 @@ class PTA_SUS_Public {
                                 <th class="column-date">'.esc_html($this->date_header).'</th>
                                 <th class="column-task">'.esc_html($this->task_item_header).'</th>';
 		    }
+		
+		    $return .= apply_filters( 'pta_sus_user_signups_list_headers_after_task', '', $this->use_divs );
 		    
 		    if ($this->show_time) {
 			    if($this->use_divs) {
@@ -607,6 +634,8 @@ class PTA_SUS_Public {
                             <td>'.(($signup->signup_date == "0000-00-00") ? esc_html($this->na_text) : date_i18n(get_option("date_format"), strtotime($signup->signup_date))).'</td>
                             <td>'.esc_html($signup->task_title).'</td>';
 			    }
+			
+			    $return .= apply_filters( 'pta_sus_user_signups_list_content_after_task', '', $signup, $this->use_divs );
 			    
 			    if ($this->show_time) {
 				    if($this->use_divs) {
@@ -679,25 +708,46 @@ class PTA_SUS_Public {
             'id' => false,
             'date' => false,
             'show_time' => true,
+            'show_phone' => false,
+            'show_headers' => true,
             'list_title' => __('Current Volunteer Sign-up Sheets', 'pta_volunteer_sus'),
         ), $atts, 'pta_sign_up_sheet' ) );
 
         // Allow plugins or themes to modify shortcode parameters
         $id = apply_filters( 'pta_sus_shortcode_id', $id );
-        if('' == $id) $id = false;
+        if('' == $id) {
+	        $id = false;
+        }
+	    $this->shortcode_id = $id;
         $this->date = apply_filters( 'pta_sus_shortcode_date', $date );
-        if('' == $this->date) $this->date = false;
-        if('' == $list_title) $list_title = __('Current Volunteer Sign-up Sheets', 'pta_volunteer_sus');
+        if('' == $this->date) {
+	        $this->date = false;
+        }
+        if('' == $list_title) {
+	        $list_title = __('Current Volunteer Sign-up Sheets', 'pta_volunteer_sus');
+        }
         $list_title = apply_filters( 'pta_sus_shortcode_list_title', $list_title );
         if ( $show_time === 'no') {
 	        $this->show_time = false;
         } else {
-	        $this->show_time=true;
+	        $this->show_time = true;
         }
+	    if ( $show_phone === 'yes') {
+		    $this->show_phone = true;
+	    } else {
+		    $this->show_phone = false;
+	    }
+	    if ( $show_headers === 'no') {
+		    $this->show_headers = false;
+	    } else {
+		    $this->show_headers = true;
+	    }
         
-        if ($id === false && !empty($_GET['sheet_id'])) $id = (int)$_GET['sheet_id'];
+        if ($id === false && !empty($_GET['sheet_id']) && !$this->success && !$this->cleared) {
+	        $id = (int)$_GET['sheet_id'];
+        }
 
-        if ($this->date === false && !empty($_GET['date'])) {
+        if ($this->date === false && !empty($_GET['date']) && !$this->success && !$this->cleared) {
             // Make sure it's a valid date in our format first - Security check
             if ($this->data->check_date($_GET['date'])) {
                 $this->date = $_GET['date'];
@@ -812,7 +862,9 @@ class PTA_SUS_Public {
 							<tr>
 								<th class="column-task">'.esc_html($this->task_item_header).'</th>';
             }
-	        
+            
+	        $return .= apply_filters( 'pta_sus_task_list_header_after_name', '', $tasks, $this->use_divs );
+            
             if ($this->show_time) {
 	            if($this->use_divs) {
 		            $return .= '<div class="column-start-time head">'.esc_html($this->start_time_header).'</div>
@@ -826,9 +878,17 @@ class PTA_SUS_Public {
 		        if($this->use_divs) {
 			        $return .= '<div class="column-available-spots head">'.esc_html( apply_filters( 'pta_sus_public_output', __('Available Spots', 'pta_volunteer_sus'), 'task_available_spots_header' ) ).'</div>';
 		        } else {
-			        $return .= '<th>'.esc_html( apply_filters( 'pta_sus_public_output', __('Available Spots', 'pta_volunteer_sus'), 'task_available_spots_header' ) ).'</th>';
+			        $return .= '<th class="column-available-spots">'.esc_html( apply_filters( 'pta_sus_public_output', __('Available Spots', 'pta_volunteer_sus'), 'task_available_spots_header' ) ).'</th>';
+		        }
+		        if($this->show_phone && !$one_row) {
+			        if($this->use_divs) {
+				        $return .= '<div class="column-phone head">'.esc_html( apply_filters( 'pta_sus_public_output', __('Phone', 'pta_volunteer_sus'), 'task_phone_header' ) ).'</div>';
+			        } else {
+				        $return .= '<th class="column-phone">'.esc_html( apply_filters( 'pta_sus_public_output', __('Phone', 'pta_volunteer_sus'), 'task_phone_header' ) ).'</th>';
+			        }
 		        }
 	        }
+	        
             if(is_user_logged_in() && !$one_row) {
 	            if($this->use_divs) {
 		            $return .= '<div class="column-clear head"></div>';
@@ -894,6 +954,9 @@ class PTA_SUS_Public {
                 }
 
                 $title_shown = false;
+                
+                // Allow extensions to determine if signup links should be shown
+                $allow_signups = apply_filters('pta_sus_allow_signups', true, $task, $sheet_id, $date);
 
                 // One simple row if everything should be consolidated (no item details or names and consolidate option is set)
                 if($one_row) {
@@ -904,6 +967,9 @@ class PTA_SUS_Public {
 		                $return .= '<tr class="pta-sus-tasks-bb pta-sus-tasks-timeb consolidated">';
 		                $return .= '<td class="column-title">'.esc_html($task->title).'</td>';
 	                }
+	
+	                $return .= apply_filters( 'pta_sus_task_list_content_after_name', '', $task, $sheet_id, $this->use_divs );
+                	
                     if ($this->show_time) {
 	                    if($this->use_divs) {
 		                    $return .= '
@@ -933,7 +999,7 @@ class PTA_SUS_Public {
 	                } else {
 		                $return .= '<td class="column-consolidated">'.esc_html($filled_text);
 	                }
-                    if($remaining > 0) {
+                    if($remaining > 0 && $allow_signups) {
                         if(false == $this->main_options['login_required_signup'] || is_user_logged_in()) {
 		                    $return .= esc_html($separator . $remaining_text).'<a class="pta-sus-link signup" href="'.esc_url($task_url).'">'.apply_filters( 'pta_sus_public_output', __('Sign up &raquo;', 'pta_volunteer_sus'), 'task_sign_up_link_text' ) . '</a>';
 	                    } else {
@@ -984,6 +1050,9 @@ class PTA_SUS_Public {
 		                    } else {
 			                    $return .= '<td class="column-title">'.esc_html($task->title).'</td>';
 		                    }
+		
+		                    $return .= apply_filters( 'pta_sus_task_list_content_after_name', '', $task, $sheet_id, $this->use_divs );
+		                    
 		                    if ($this->show_time) {
 			                    if($this->use_divs) {
 				                    $return .= '
@@ -1001,6 +1070,8 @@ class PTA_SUS_Public {
 		                    } else {
 			                    $return .= '<td class="column-title"></td>';
 		                    }
+		                    
+		                    $return .= apply_filters( 'pta_sus_task_list_content_after_name_blank', '', $task, $sheet_id, $this->use_divs );
 		                    if ($this->show_time) {
 			                    if($this->use_divs) {
 				                    $return .= '<div class="column-start-time"></div><div class="column-end-time"></div>';
@@ -1039,6 +1110,13 @@ class PTA_SUS_Public {
 		                    $return .= '<div class="column-signup pta-sus-em">#'.$i.': '.$display_signup.'</div>';
 	                    } else {
 		                    $return .= '<td class="pta-sus-em">#'.$i.': '.$display_signup.'</td>';
+	                    }
+	                    if($this->show_phone) {
+		                    if($this->use_divs) {
+			                    $return .= '<div class="column-phone">'.esc_html($signup->phone).'</div>';
+		                    } else {
+			                    $return .= '<td class="column-phone">'.esc_html($signup->phone).'</td>';
+		                    }
 	                    }
 	                    if(is_user_logged_in()) {
 		                    if($this->use_divs) {
@@ -1112,6 +1190,8 @@ class PTA_SUS_Public {
 			                    } else {
 				                    $return .= '<td>'.esc_html($task->title).'</td>';
 			                    }
+			                    
+			                    $return .= apply_filters( 'pta_sus_task_list_content_after_name', '', $task, $sheet_id, $this->use_divs );
 			                    if ($this->show_time) {
 				                    if($this->use_divs) {
 					                    $return .= '
@@ -1129,6 +1209,8 @@ class PTA_SUS_Public {
 			                    } else {
 				                    $return .= '<td class="column-task"></td>';
 			                    }
+			                    
+			                    $return .= apply_filters( 'pta_sus_task_list_content_after_name_blank', '', $task, $sheet_id, $this->use_divs );
 			                    if ($this->show_time) {
 				                    if($this->use_divs) {
 					                    $return .= '
@@ -1157,19 +1239,28 @@ class PTA_SUS_Public {
 				                    }
 				                    $return .= apply_filters( 'pta_sus_public_output', sprintf(__('%d remaining: &nbsp;', 'pta_volunteer_sus'), (int)$remaining), 'task_number_remaining', (int)$remaining );
 			                    }
-			                    if(false == $this->main_options['login_required_signup'] || is_user_logged_in()) {
-				                    $return .= '<a class="pta-sus-link signup" href="'.esc_url($task_url).'">'.apply_filters( 'pta_sus_public_output', __('Sign up &raquo;', 'pta_volunteer_sus'), 'task_sign_up_link_text' ) . '</a>';
-			                    } else {
-				                    if(isset($this->main_options['show_login_link']) && true === $this->main_options['show_login_link']) {
-					                    $return .= '<a class="pta-sus-link login" href="'. wp_login_url( get_permalink() ) .'" title="Login">'.esc_html($this->main_options['login_signup_message']).'</a>';
+			                    if($allow_signups) {
+				                    if(false == $this->main_options['login_required_signup'] || is_user_logged_in()) {
+					                    $return .= '<a class="pta-sus-link signup" href="'.esc_url($task_url).'">'.apply_filters( 'pta_sus_public_output', __('Sign up &raquo;', 'pta_volunteer_sus'), 'task_sign_up_link_text' ) . '</a>';
 				                    } else {
-					                    $return .= esc_html($this->main_options['login_signup_message']);
+					                    if(isset($this->main_options['show_login_link']) && true === $this->main_options['show_login_link']) {
+						                    $return .= '<a class="pta-sus-link login" href="'. wp_login_url( get_permalink() ) .'" title="Login">'.esc_html($this->main_options['login_signup_message']).'</a>';
+					                    } else {
+						                    $return .= esc_html($this->main_options['login_signup_message']);
+					                    }
 				                    }
 			                    }
 			                    if($this->use_divs) {
 				                    $return .= '</div>';
 			                    } else {
 				                    $return .= '</td>';
+			                    }
+			                    if($this->show_phone) {
+				                    if($this->use_divs) {
+					                    $return .= '<div class="column-phone"></div>';
+				                    } else {
+					                    $return .= '<td class="column-phone"></td>';
+				                    }
 			                    }
 		                    }
 
@@ -1263,6 +1354,8 @@ class PTA_SUS_Public {
         $phone_label = apply_filters( 'pta_sus_public_output', __('Phone', 'pta_volunteer_sus'), 'phone_label' );
 
         $form .= apply_filters( 'pta_sus_signup_form_before_form_fields', '<br/>', $task, $date );
+		// Give other plugins a chance to modify signup data
+		$posted = apply_filters('pta_sus_signup_posted_values', $_POST);
         if ( is_user_logged_in() ) {
             $current_user = wp_get_current_user();
             if ( !($current_user instanceof WP_User) )
@@ -1281,7 +1374,7 @@ class PTA_SUS_Public {
 	        }
             // Prefill user data if they are signed in
             $form .= '
-		    <form name="pta_sus_signup_form" method="post" action="">
+		    <form name="pta_sus_signup_form" id="pta_sus_signup_form" method="post" action="">
                 <input type="hidden" name="signup_user_id" value="'.$current_user->ID.'" />
 				<p>
 					<label for="signup_firstname">'.$firstname_label.'</label>
@@ -1324,25 +1417,25 @@ class PTA_SUS_Public {
 			<form name="pta_sus_signup_form" method="post" action="">
 				<p>
 					<label for="signup_firstname">'.$firstname_label.'</label>
-					<input type="text" id="signup_firstname" name="signup_firstname" value="'.((isset($_POST['signup_firstname'])) ? stripslashes(esc_attr($_POST['signup_firstname'])) : '').'" required />
+					<input type="text" class="required" id="signup_firstname" name="signup_firstname" value="'.((isset($posted['signup_firstname'])) ? stripslashes(esc_attr($posted['signup_firstname'])) : '').'" required />
 				</p>
 				<p>
 					<label for="signup_lastname">'.$lastname_label.'</label>
-					<input type="text" id="signup_lastname" name="signup_lastname" value="'.((isset($_POST['signup_lastname'])) ? stripslashes(esc_attr($_POST['signup_lastname'])) : '').'" required />
+					<input type="text" class="required" id="signup_lastname" name="signup_lastname" value="'.((isset($posted['signup_lastname'])) ? stripslashes(esc_attr($posted['signup_lastname'])) : '').'" required />
 				</p>
 				<p>
 					<label for="signup_email">'.$email_label.'</label>
-					<input type="text" id="signup_email" name="signup_email" value="'.((isset($_POST['signup_email'])) ? esc_attr($_POST['signup_email']) : '').'" required />
+					<input type="email" class="required email" id="signup_email" name="signup_email" value="'.((isset($posted['signup_email'])) ? esc_attr($posted['signup_email']) : '').'" required />
 				</p>
 				<p>
 					<label for="signup_validate_email">'.$validate_email_label.'</label>
-					<input type="text" id="signup_validate_email" name="signup_validate_email" value="'.((isset($_POST['signup_validate_email'])) ? esc_attr($_POST['signup_validate_email']) : '').'" required />
+					<input type="email" class="required email" id="signup_validate_email" name="signup_validate_email" value="'.((isset($posted['signup_validate_email'])) ? esc_attr($posted['signup_validate_email']) : '').'" required />
 				</p>';
             if( false == $this->main_options['no_phone'] ) {
                 $form .= '
                 <p>
                     <label for="signup_phone">'.$phone_label.'</label>
-                    <input type="text" id="signup_phone" name="signup_phone" value="'.((isset($_POST['signup_phone'])) ? esc_attr($_POST['signup_phone']) : '').'" '.esc_attr($phone_required).' />
+                    <input type="tel" class="phone '.$phone_required.'" id="signup_phone" name="signup_phone" value="'.((isset($posted['signup_phone'])) ? esc_attr($posted['signup_phone']) : '').'" '.esc_attr($phone_required).' />
                 </p>';
             }
         }
@@ -1357,7 +1450,7 @@ class PTA_SUS_Public {
             $form .= '
             <p>
 			    <label for="signup_item">'.esc_html($task->details_text).'</label>
-			    <input type="text" id="signup_item" name="signup_item" value="'.((isset($_POST['signup_item'])) ? stripslashes(esc_attr($_POST['signup_item'])) : '').'" '.esc_attr($details_required).' />
+			    <input type="text" id="signup_item" name="signup_item" value="'.((isset($posted['signup_item'])) ? stripslashes(esc_attr($posted['signup_item'])) : '').'" '.esc_attr($details_required).' />
 		    </p>';
         }
         if ($task->enable_quantities == "YES") {
@@ -1365,7 +1458,7 @@ class PTA_SUS_Public {
             $available = $this->data->get_available_qty($task_id, $date, $task->qty);
             if ($available > 1) {
                 $form .= '<label for="signup_item_qty">'.esc_html( apply_filters( 'pta_sus_public_output', sprintf(__('Item QTY (1 - %d): ', 'pta_volunteer_sus'), (int)$available), 'item_quantity_input_label', (int)$available ) ).'</label>
-                <input type="text" id="signup_item_qty" name="signup_item_qty" value="'.((isset($_POST['signup_item_qty'])) ? (int)($_POST['signup_item_qty']) : '').'" />';
+                <input type="text" id="signup_item_qty" name="signup_item_qty" value="'.((isset($posted['signup_item_qty'])) ? (int)($posted['signup_item_qty']) : '').'" />';
             } elseif ( 1 == $available) {
                 $form .= '<strong>'.apply_filters( 'pta_sus_public_output', __('Only 1 remaining! Your quantity will be set to 1.', 'pta_volunteer_sus'), 'only_1_remaining' ).'</strong>';
                 $form .= '<input type="hidden" name="signup_item_qty" value="1" />';
@@ -1378,7 +1471,7 @@ class PTA_SUS_Public {
         $form .= apply_filters( 'pta_sus_signup_form_after_details_field', '', $task, $date );
 
         // Spam check and form submission
-        $go_back_args = array('task_id' => false, 'date' => $date, 'sheet_id' => $_GET['sheet_id']);
+        $go_back_args = array('task_id' => false, 'date' => false, 'sheet_id' => $task->sheet_id);
         $go_back_url = apply_filters( 'pta_sus_signup_goback_url', add_query_arg($go_back_args) );
         $form .= '
 			<div style="visibility:hidden"> 
@@ -1387,12 +1480,12 @@ class PTA_SUS_Public {
 	        <p class="submit">
 	            <input type="hidden" name="signup_date" value="'.esc_attr($date).'" />
                 <input type="hidden" name="allow_duplicates" value="'.$task->allow_duplicates.'" />
-	            <input type="hidden" name="signup_task_id" value="'.esc_attr($_GET['task_id']).'" />
+	            <input type="hidden" name="signup_task_id" value="'.esc_attr($task_id).'" />
 	        	<input type="hidden" name="pta_sus_form_mode" value="submitted" />
 	        	<input type="submit" name="Submit" class="button-primary" value="'.esc_attr( apply_filters( 'pta_sus_public_output', __('Sign me up!', 'pta_volunteer_sus'), 'signup_button_text' ) ).'" />
 	            <a class="pta-sus-link go-back" href="'.esc_url($go_back_url).'">'.esc_html( apply_filters( 'pta_sus_public_output', __('&laquo; go back to the Sign-Up Sheet', 'pta_volunteer_sus'), 'go_back_to_signup_sheet_text' ) ).'</a>
 	        </p>
-            ' . wp_nonce_field('pta_sus_signup','pta_sus_signup_nonce') . '
+            ' . wp_nonce_field('pta_sus_signup','pta_sus_signup_nonce', true, false) . '
 		</form>
 		';
         $form .= '</div>';

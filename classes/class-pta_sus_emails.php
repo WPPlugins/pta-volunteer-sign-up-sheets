@@ -52,19 +52,21 @@ class PTA_SUS_Emails {
     * @return   bool
     */
     public function send_mail($signup_id, $reminder=false, $clear=false) {
+    	// are emails disabled? Don't send any emails if disabled
+	    if(isset($this->email_options['disable_emails']) && true == $this->email_options['disable_emails']) {
+	    	return true;
+	    }
+	    
         $signup = $this->data->get_signup($signup_id);
         $task = $this->data->get_task($signup->task_id);
         $sheet = $this->data->get_sheet($task->sheet_id);
 
         do_action( 'pta_sus_before_create_email', $signup, $task, $sheet, $reminder, $clear );
         
-        $from = $this->email_options['from_email'];
+        $from = apply_filters('pta_sus_from_email', $this->email_options['from_email'], $signup, $task, $sheet, $reminder, $clear);
         if (empty($from)) $from = get_bloginfo('admin_email');
-        $replyto = $this->email_options['replyto_email'];
-        if (empty($replyto)) $replyto = get_bloginfo('admin_email');
 
         $to = $signup->firstname . ' ' . $signup->lastname . ' <'. $signup->email . '>';
-
     
         if($reminder) {
         	if( 2 == $reminder && isset($this->email_options['reminder2_email_subject']) && '' !== $this->email_options['reminder2_email_subject']) {
@@ -85,26 +87,36 @@ class PTA_SUS_Emails {
             $subject = $this->email_options['confirmation_email_subject'];
             $message = $this->email_options['confirmation_email_template'];
         }
+        
+        // Allow extensions to modify subject and template
+	    $subject = stripslashes(apply_filters('pta_sus_email_subject', $subject, $signup, $reminder, $clear));
+	    $message = stripslashes(apply_filters('pta_sus_email_template', $message, $signup, $reminder, $clear));
 
-        // Get Chair emails, unless disabled
-	    if(!isset($this->email_options['no_chair_emails']) || false == $this->email_options['no_chair_emails']) {
-		    if (isset($sheet->position) && '' != $sheet->position) {
-			    $chair_emails = $this->get_member_directory_emails($sheet->position);
+        // Get Chair emails
+	    if (isset($sheet->position) && '' != $sheet->position) {
+		    $chair_emails = $this->get_member_directory_emails($sheet->position);
+	    } else {
+		    if('' == $sheet->chair_email) {
+			    $chair_emails = false;
 		    } else {
-			    if('' == $sheet->chair_email) {
-				    $chair_emails = false;
-			    } else {
-				    $chair_emails = explode(',', $sheet->chair_email);
-			    }
+			    $chair_emails = explode(',', $sheet->chair_email);
 		    }
 	    }
-        
-	    // If global CC is set, and it's a valid email, add to chair_emails
+	    $cc_emails = array();
+	    if(!isset($this->email_options['no_chair_emails']) || false == $this->email_options['no_chair_emails']) {
+	    	$cc_emails = $chair_emails;
+	    }
+	    
+	    // If global CC is set, and it's a valid email, add to cc_emails
 	    if( isset($this->email_options['cc_email']) && is_email($this->email_options['cc_email'] ) ) {
-	    	if(empty($chair_emails)) {
-	    		$chair_emails = array($this->email_options['cc_email']);
-		    } else {
-		    	$chair_emails[] = $this->email_options['cc_email'];
+	    	// other plugins can modify CC address, or set it blank to disable
+	    	$cc = apply_filters('pta_sus_email_ccmail', $this->email_options['cc_email'], $signup, $task, $sheet, $reminder, $clear);
+	    	if(!empty($cc) && is_email($cc)) {
+			    if(empty($cc_emails)) {
+				    $cc_emails = array($cc);
+			    } else {
+				    $cc_emails[] = $cc;
+			    }
 		    }
 	    }
 	    
@@ -120,21 +132,34 @@ class PTA_SUS_Emails {
 	    if(!$names) {
 		    $chair_names = $this->data->get_chair_names_html($sheet->chair_name);
 	    }
+	
+	    if(isset($this->email_options['replyto_chairs']) && true == $this->email_options['replyto_chairs'] && !empty($chair_emails)) {
+	        $replyto = apply_filters('pta_sus_replyto_chair_emails', $chair_emails, $signup, $task, $sheet, $reminder, $clear);
+	    } else {
+		    $replyto = apply_filters('pta_sus_replyto_email', $this->email_options['replyto_email'], $signup, $task, $sheet, $reminder, $clear);
+	    }
+	    
+	    if (empty($replyto)) $replyto = get_bloginfo('admin_email');
 	    
         $headers = array();
-            $headers[]  = "From: " . get_bloginfo('name') . " <" . $from . ">";
-            $headers[]  = "Reply-To: " . $replyto;
-            $headers[]  = "Content-Type: text/plain; charset=utf-8";
-            $headers[]  = "Content-Transfer-Encoding: 8bit";
-            if ( !$reminder && !$this->email_options['individual_emails'] ) {
-                if (!empty($chair_emails)) {
-                    // CC to all chairs for signups/clears, but not reminders
-                    foreach ($chair_emails as $cc) {
-                        $headers[] = 'Bcc: ' . $cc;
-                    }
-                }           	
-
+        $headers[]  = "From: " . get_bloginfo('name') . " <" . $from . ">";
+        if(is_array($replyto)) {
+        	foreach ($replyto as $reply) {
+        		$headers[] = "Reply-To: " . $reply;
+	        }
+        } else {
+	        $headers[]  = "Reply-To: " . $replyto;
+        }
+        $headers[]  = "Content-Type: text/plain; charset=utf-8";
+        $headers[]  = "Content-Transfer-Encoding: 8bit";
+        if ( !$reminder && !$this->email_options['individual_emails'] ) {
+            if (!empty($cc_emails)) {
+                // CC to all chairs for signups/clears, but not reminders
+                foreach ($cc_emails as $cc) {
+                    $headers[] = 'Bcc: ' . $cc;
+                }
             }
+        }
 
         // Calculate some Variables for display
         $date = ($signup->date == '0000-00-00') ? __('N/A', 'pta_volunteer_sus') : mysql2date( get_option('date_format'), $signup->date, $translate = true );
@@ -159,6 +184,10 @@ class PTA_SUS_Emails {
 
 	    $replace = array($sheet->title, $sheet_details, $task->title, $date, $start_time, $end_time, $item, $signup->item_qty,
 		    $task->details_text, $signup->firstname, $signup->lastname, $contact_emails, $chair_names, get_bloginfo('name'), get_bloginfo('url'), $signup->phone );
+	    
+	    // Allow extension to modify/add to search and replace arrays
+	    $search = apply_filters('pta_sus_email_search', $search, $signup, $reminder, $clear);
+	    $replace = apply_filters('pta_sus_email_replace', $replace, $signup, $reminder, $clear);
 
 	    $message = str_replace($search, $replace, $message);
 	    $subject = str_replace($search, $replace, $subject);
@@ -173,12 +202,12 @@ class PTA_SUS_Emails {
         $send_email = apply_filters( 'pta_sus_send_email_check', true, $signup, $task, $sheet, $reminder, $clear );
 
         if($send_email && !empty($subject) && !empty($message)) {
-        	if($this->email_options['individual_emails'] && !empty($chair_emails)) {
+        	if($this->email_options['individual_emails'] && !empty($cc_emails)) {
         		// Send out first email to the original TO address, set errors to result (bool)
 				$sent = wp_mail($to, $subject, $message, $headers);
 		        // loop through all chair_emails and send individually
-		        if(!empty($chair_emails)) {
-			        foreach ($chair_emails as $to) {
+		        if(!empty($cc_emails)) {
+			        foreach ($cc_emails as $to) {
 			        	if(is_email($to)) {
 					        $result = wp_mail($to, $subject, $message, $headers);
 					        if(false === $result) {
