@@ -27,7 +27,6 @@ class PTA_SUS_Options {
             wp_die( __( 'You do not have sufficient permissions to access this page.', 'pta_volunteer_sus' ) );
         }
         $docs_link = '<a href="https://stephensherrardplugins.com/docs/pta-volunteer-sign-up-sheets-documentation/" target="_blank">'.__('Documentation', 'pta_volunteer_sus') . '</a>';
-	    $feedback_link = '<a href="https://stephensherrardplugins.com/support/topic/more-features-or-reworked-pro-version/" target="_blank">'.__('Development Feedback Wanted', 'pta_volunteer_sus') . '</a>';
 
         ?>
         <div class="wrap pta_sus">
@@ -66,12 +65,11 @@ class PTA_SUS_Options {
                 <form action="https://www.paypal.com/cgi-bin/webscr" method="post" target="_top">
                     <input type="hidden" name="cmd" value="_s-xclick">
                     <input type="hidden" name="hosted_button_id" value="R4HF689YQ9DEE">
-                    <input type="image" src="https://www.paypalobjects.com/en_US/i/btn/btn_donate_LG.gif" border="0" name="submit" alt="PayPal - The safer, easier way to pay online!">
-                    <img alt="" border="0" src="https://www.paypalobjects.com/en_US/i/scr/pixel.gif" width="1" height="1">
+                    <input type="image" src="https://www.paypalobjects.com/en_US/i/btn/btn_donate_LG.gif" name="submit" alt="PayPal - The safer, easier way to pay online!">
+                    <img alt="" src="https://www.paypalobjects.com/en_US/i/scr/pixel.gif" width="1" height="1">
                 </form>
             <?php endif; 
             if ('main_options' == $active_tab): ?>
-                <h3><?php echo $feedback_link; ?></h3>
                 <h3><?php echo $docs_link; ?></h3>
             <?php endif; 
             do_action('pta_sus_settings_after_submit_button', $active_tab);
@@ -113,8 +111,6 @@ class PTA_SUS_Options {
         add_settings_field('detailed_reminder_admin_emails', __('Detailed Reminder Notifications?', 'pta_volunteer_sus'), array($this, 'detailed_reminder_admin_emails_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_expired_tasks', __('Show Expired Tasks?', 'pta_volunteer_sus'), array($this, 'show_expired_tasks_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('clear_expired_signups', __('Automatically clear expired signups?', 'pta_volunteer_sus'), array($this, 'clear_expired_signups_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
-	    add_settings_field('show_remaining_slots_csv_export', __('Show remaining slots on sheet CSV exports?', 'pta_volunteer_sus'), array($this, 'show_remaining_slots_csv_export_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
-	    add_settings_field('show_dates_csv_export', __('Show date on every line of sheet CSV exports?', 'pta_volunteer_sus'), array($this, 'show_dates_csv_export_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('enable_signup_search', __('Enable Sign-up form live search?', 'pta_volunteer_sus'), array($this, 'enable_signup_search_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('signup_search_tables', __('Live Search Tables', 'pta_volunteer_sus'), array($this, 'signup_search_tables_select'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('admin_only_settings', __('Admin Only Settings Access?', 'pta_volunteer_sus'), array($this, 'admin_only_settings_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
@@ -696,30 +692,6 @@ class PTA_SUS_Options {
         <?php
         echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Automatically clears expired signups from the database (runs with hourly CRON function). Expired signups are not counted in the Filled Spots column.', 'pta_volunteer_sus').'</em>';
     }
-    
-    public function show_remaining_slots_csv_export_checkbox() {
-	    if(isset($this->main_options['show_remaining_slots_csv_export']) && true === $this->main_options['show_remaining_slots_csv_export']) {
-		    $checked = 'checked="checked"';
-	    } else {
-		    $checked = '';
-	    }
-	    ?>
-        <input name="pta_volunteer_sus_main_options[show_remaining_slots_csv_export]" type="checkbox" value="1" <?php echo $checked; ?> />
-	    <?php
-	    echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Check this to show remaining spots for a task as rows in the sheet CSV export (previous default behavior). Uncheck to only show rows for filled spots.', 'pta_volunteer_sus').'</em>';
-    }
-	
-	public function show_dates_csv_export_checkbox() {
-		if(isset($this->main_options['show_dates_csv_export']) && true === $this->main_options['show_dates_csv_export']) {
-			$checked = 'checked="checked"';
-		} else {
-			$checked = '';
-		}
-		?>
-        <input name="pta_volunteer_sus_main_options[show_dates_csv_export]" type="checkbox" value="1" <?php echo $checked; ?> />
-		<?php
-		echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Check this to show the date on every row for a task in the sheet CSV export. Uncheck to show the date only on the first row for a task (previous default behavior).', 'pta_volunteer_sus').'</em>';
-	}
 
     public function hide_donation_button_checkbox() {
         if(isset($this->main_options['hide_donation_button']) && true === $this->main_options['hide_donation_button']) {
@@ -848,7 +820,7 @@ class PTA_SUS_Options {
         echo esc_textarea( $this->email_options['confirmation_email_template'] );
         echo '</textarea>';
         echo '<br />' . __('Email user receives when they sign up for a volunteer slot.', 'pta_volunteer_sus');
-        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
+        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {task_description} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
     }
 
     public function reminder_email_template_textarea_input() {
@@ -856,7 +828,7 @@ class PTA_SUS_Options {
         echo esc_textarea( $this->email_options['reminder_email_template'] );
         echo '</textarea>';
         echo '<br />' . __('Reminder email sent to volunteers.', 'pta_volunteer_sus');
-        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
+        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {task_description} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
     }
 	
 	public function reminder2_email_template_textarea_input() {
@@ -864,7 +836,7 @@ class PTA_SUS_Options {
 		echo esc_textarea( $this->email_options['reminder2_email_template'] );
 		echo '</textarea>';
 		echo '<br />' . __('Reminder #2 email sent to volunteers. LEAVE BLANK to use the same (first) message template for both reminders', 'pta_volunteer_sus');
-		echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
+		echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {task_description} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
 	}
 
     public function clear_email_template_textarea_input() {
@@ -872,7 +844,7 @@ class PTA_SUS_Options {
         echo esc_textarea( $this->email_options['clear_email_template'] );
         echo '</textarea>';
         echo '<br />' . __('Cleared signup email sent to volunteers when they clear themselves from a signup.', 'pta_volunteer_sus');
-        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
+        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {task_description} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
     }
 
 } // End Class
