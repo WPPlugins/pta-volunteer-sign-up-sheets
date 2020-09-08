@@ -32,6 +32,12 @@ class PTA_SUS_Admin {
 		add_action('admin_menu', array($this, 'admin_menu'));
 		add_action('admin_enqueue_scripts', array($this, 'add_sheet_admin_scripts') );
 		add_action( 'wp_ajax_pta_sus_get_user_data', array($this, 'get_user_data' ) );
+		add_action( 'wp_ajax_pta_sus_user_search', array($this, 'user_search' ) );
+		add_filter( 'set-screen-option', array( $this, 'set_screen' ), 10, 3 );
+	}
+
+	public function set_screen($status, $option, $value) {
+		return $value;
 	}
 
 	public function get_user_data() {
@@ -46,6 +52,52 @@ class PTA_SUS_Admin {
 					'email' => esc_html($user->user_email),
 					'phone' => esc_html(get_user_meta($user->ID, 'billing_phone', true))
 				);
+				$response = apply_filters('pta_sus_admin_ajax_get_user_data', $response, $user);
+			}
+		}
+		wp_send_json( $response);
+	}
+
+	public function user_search() {
+		check_ajax_referer( 'ajax-pta-nonce', 'security' );
+		$response = array();
+		if(isset($_POST['keyword'])) {
+			$args = array (
+			    'search' => '*'.esc_attr( $_POST['keyword'] ).'*',
+			    'meta_query' => array(
+			        'relation' => 'OR',
+			        array(
+			            'key'     => 'first_name',
+			            'value'   => $_POST['keyword'],
+			            'compare' => 'LIKE'
+			        ),
+			        array(
+			            'key'     => 'last_name',
+			            'value'   => $_POST['keyword'],
+			            'compare' => 'LIKE'
+			        )
+			    ),
+				'fields' => 'ID'
+			);
+			$users = get_users($args);
+			if($users) {
+				$return = array();
+				foreach($users as $user_id) {
+					$user = get_user_by( 'ID', $user_id);
+					if($user) {
+						$user_data = array(
+							'user_id' => absint($user_id),
+							'firstname' => esc_html($user->first_name),
+							'lastname' => esc_html($user->last_name),
+							'email' => esc_html($user->user_email),
+							'phone' => esc_html(get_user_meta($user_id, 'billing_phone', true)),
+							'label' => esc_html($user->first_name) . ' ' . esc_html($user->last_name),
+							'value' => esc_html($user->first_name)
+						);
+						$return[] = apply_filters('pta_sus_admin_ajax_user_search_data', $user_data, $user);
+					}
+				}
+				$response = $return;
 			}
 		}
 		wp_send_json( $response);
@@ -63,7 +115,7 @@ class PTA_SUS_Admin {
 		}
 		if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_signup_sheets' ) ) {
 			add_menu_page(__('Sign-up Sheets', 'pta_volunteer_sus'), __('Sign-up Sheets', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_sheets', array($this, 'admin_sheet_page'), null, 93);
-			add_submenu_page($this->admin_settings_slug.'_sheets', __('Sign-up Sheets', 'pta_volunteer_sus'), __('All Sheets', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_sheets', array($this, 'admin_sheet_page'));
+			$all_sheets = add_submenu_page($this->admin_settings_slug.'_sheets', __('Sign-up Sheets', 'pta_volunteer_sus'), __('All Sheets', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_sheets', array($this, 'admin_sheet_page'));
 			add_submenu_page($this->admin_settings_slug.'_sheets', __('Add New Sheet', 'pta_volunteer_sus'), __('Add New', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_modify_sheet', array($this, 'admin_modify_sheet_page'));
 			add_submenu_page($this->admin_settings_slug.'_sheets', __('Email Volunteers', 'pta_volunteer_sus'), __('Email Volunteers', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_email', array($this, 'email_volunteers_page'));
 			if($this->show_settings) {
@@ -71,7 +123,26 @@ class PTA_SUS_Admin {
 				add_submenu_page($this->admin_settings_slug.'_sheets', __('CRON Functions', 'pta_volunteer_sus'), __('CRON Functions', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_cron', array($this, 'admin_reminders_page'));
 				add_submenu_page($this->admin_settings_slug.'_sheets', __('Add Ons', 'pta_volunteer_sus'), __('Add Ons', 'pta_volunteer_sus'), 'manage_signup_sheets', $this->admin_settings_slug.'_addons', array($this, 'admin_addons_page'));
 			}
+			add_action( "load-$all_sheets", array( $this, 'screen_options' ) );
 		}
+	}
+
+	public function screen_options() {
+		// Only add on the main all sheets pages (or after copy/trash actions) - not on any view/edit pages
+		if(isset($_REQUEST['action']) && in_array($_REQUEST['action'], array('edit_sheet', 'view_signup', 'edit_tasks'))) {
+			return;
+		}
+
+		// List table needs to be setup before screen options added, so column check boxes will show
+		$this->table = new PTA_SUS_List_Table();
+		$option = 'per_page';
+		$args   = array(
+			'label'   => __('Sheets', 'pta_volunteer_sus'),
+			'default' => 20,
+			'option'  => 'sheets_per_page'
+		);
+		add_screen_option( $option, $args );
+
 	}
 
 	public function pta_settings_permissions( $capability ) {
@@ -87,8 +158,9 @@ class PTA_SUS_Admin {
 			wp_enqueue_script( 'pta-jquery-datepick' );
 			wp_enqueue_script( 'pta-jquery-ui-timepicker', plugins_url( '../assets/js/jquery.ui.timepicker.js' , __FILE__ ), array( 'jquery', 'jquery-ui-core', 'jquery-ui-position' ) );
 			wp_enqueue_script('pta-datatables');
-			wp_enqueue_script( 'pta-sus-backend', plugins_url( '../assets/js/backend.js' , __FILE__ ), array( 'jquery' ), '4.0.0', true );
 			wp_enqueue_script('jquery-ui-sortable');
+			wp_enqueue_script( 'jquery-ui-autocomplete');
+			wp_enqueue_script( 'pta-sus-backend', plugins_url( '../assets/js/backend.js' , __FILE__ ), array( 'jquery','pta-jquery-datepick','pta-jquery-ui-timepicker', 'pta-datatables','jquery-ui-sortable','jquery-ui-autocomplete'), PTA_VOLUNTEER_SUS_VERSION_NUM, true );
 			wp_enqueue_style( 'pta-jquery-datepick');
 			wp_enqueue_style( 'pta-jquery.ui.timepicker', plugins_url( '../assets/css/jquery.ui.timepicker.css', __FILE__ ) );
 			wp_enqueue_style( 'pta-jquery-ui-1.10.0.custom', plugins_url( '../assets/css/jquery-ui-1.10.0.custom.min.css', __FILE__ ) );
@@ -103,6 +175,7 @@ class PTA_SUS_Admin {
 				'disableGrouping' => __('Disable Grouping', 'pta_volunteer_sus'),
 				'colvisText' => __('Column Visibility', 'pta_volunteer_sus'),
 				'showAll' => __('Show All', 'pta_volunteer_sus'),
+				'disableAdminGrouping' => isset($this->main_options['disable_grouping']) ? $this->main_options['disable_grouping'] : false,
 			);
 			wp_localize_script('pta-sus-backend', 'PTASUS', $translation_array);
 		}
@@ -158,7 +231,13 @@ class PTA_SUS_Admin {
 	}
 	
 	public function output_signup_column_data($slug, $i, $sheet, $task, $signup, $show_date) {
+		if(!is_object($signup) && in_array($slug, array('name','email','phone','details','qty','actions'))) {
+			return;
+		}
 		switch ($slug) {
+			case 'slot':
+				echo '#'.$i;
+				break;
 			case 'sheet':
 				$title = apply_filters('pta_sus_admin_signup_display_sheet_title', esc_html($sheet->title), $sheet);
 				echo '<strong>'.wp_kses_post($title).'</strong>';
@@ -169,7 +248,7 @@ class PTA_SUS_Admin {
 				break;
 			case 'date':
 				$date = apply_filters('pta_sus_admin_signup_display_task_date', esc_html($show_date), $task);
-				echo '<strong>'.esc_html($date).'</strong>';
+				echo '<span class="pta-sortdate">'.strtotime($show_date).'|</span><strong>'.esc_html($date).'</strong>';
 				break;
 			case 'start':
 				$start = apply_filters( 'pta_sus_admin_signup_display_start', ("" == $task->time_start) ? '' : pta_datetime(get_option("time_format"), strtotime($task->time_start)), $task );
@@ -182,7 +261,7 @@ class PTA_SUS_Admin {
 			case 'name':
 				$name = '<em>'.esc_html($signup->firstname).' '.esc_html($signup->lastname).'</em>';
 				$name = apply_filters('pta_sus_admin_signup_display_name', $name, $sheet, $signup );
-				echo '#'.$i.': '.wp_kses_post($name);
+				echo wp_kses_post($name);
 				break;
 			case 'email':
 				$email = apply_filters('pta_sus_admin_signup_display_email', $signup->email, $sheet, $signup);
@@ -253,11 +332,14 @@ class PTA_SUS_Admin {
 		$task_id = isset($_POST['task_id']) ? absint($_POST['task_id']) : 0;
 		$date = isset($_POST['date']) ? sanitize_text_field($_POST['date']) : '';
 		$posted = array();
+		// let extensions modify the posted values
+		$form_data = apply_filters('pta_sus_admin_signup_posted_values', $_POST);
 		// Make sure required fields are filled out
+		$send_mail = isset($form_data['send_email']) && 'yes' === $form_data['send_email'];
 		$required = $this->get_required_signup_fields( $task_id);
 		$error = false;
 		foreach($required as $field_key) {
-			if(empty($_POST[$field_key])) {
+			if(empty($form_data[$field_key])) {
 				$error = true;
 				break;
 			}
@@ -268,17 +350,17 @@ class PTA_SUS_Admin {
 		}
 		foreach ($fields as $key) {
 			if('item_qty' === $key) {
-				$qty = isset($_POST['item_qty']) && absint($_POST['item_qty']) > 0 ? absint( $_POST['item_qty']) : 1;
+				$qty = isset($form_data['item_qty']) && absint($form_data['item_qty']) > 0 ? absint( $form_data['item_qty']) : 1;
 				$posted['signup_item_qty'] = $qty;
 			} else {
 				// the existing data functions need "signup_" at the front of each key - even though it will get "cleaned"
-				if(isset($_POST[$key])) {
-					$posted['signup_'.$key] = stripslashes( wp_kses_post( $_POST[$key]));
+				if(isset($form_data[$key])) {
+					$posted['signup_'.$key] = stripslashes( wp_kses_post( $form_data[$key]));
 				}
 			}
 		}
 		// Validate email -- everything else is text, so no validating
-		if(!is_email($_POST['email'])) {
+		if(!is_email($form_data['email'])) {
 			echo '<div class="error"><p>'. __('Invalid Email address.', 'pta_volunteer_sus') .'</p></div>';
 			return false;
 		}
@@ -293,6 +375,10 @@ class PTA_SUS_Admin {
 		}
 		if(!$edit) {
 			$signup_id = $result; // returns insert ID
+		}
+		if($send_mail) {
+			$emails = new PTA_SUS_Emails();
+			$emails->send_mail($signup_id, false, false);
 		}
 		echo '<div class="updated"><p>'.__('Signup Saved', 'pta_volunteer_sus').'</p></div>';
 		do_action('pta_sus_admin_saved_signup', $signup_id, $task_id, $date);
@@ -428,17 +514,18 @@ class PTA_SUS_Admin {
 		}
 
 		//View All
-		$show_trash = (isset($_REQUEST['sheet_status']) && $_REQUEST['sheet_status'] == 'trash') ? true : false;
-		$per_page = (isset($_REQUEST['per_page']) && $_REQUEST['per_page'] > 0) ? absint($_REQUEST['per_page']) : 20;
+		$show_trash = isset($_REQUEST['sheet_status']) && $_REQUEST['sheet_status'] == 'trash';
 		$show_all = !$show_trash;
 
 		// List Table functions need to be inside of form
 		echo'<form id="pta-sus-list-table-form" method="post">';
+		// Make sure we have a list table - should have been set already
+		if(!is_object($this->table)) {
+			$this->table = new PTA_SUS_List_Table();
+		}
 
 		// Get and prepare data
-		$this->table = new PTA_SUS_List_Table();
 		$this->table->set_show_trash($show_trash);
-		$this->table->set_per_page($per_page);
 		$this->table->prepare_items();
 
 		// Moved this below above 2 lines so counts update properly when doing bulk actions (bulk actions called inside of prepare_items function)
@@ -556,12 +643,12 @@ class PTA_SUS_Admin {
 						'task_dates'         => (isset($_POST['task_dates'][$key])) ? $_POST['task_dates'][$key] : '',
 						'task_time_start'   => $_POST['task_time_start'][$key],
 						'task_time_end'     => $_POST['task_time_end'][$key],
-						'task_qty'          => $_POST['task_qty'][$key],
+						'task_qty'          => isset($_POST['task_qty'][$key]) ? $_POST['task_qty'][$key] : 1,
 						'task_need_details' => isset($_POST['task_need_details'][$key]) ? "YES" : "NO",
 						'task_details_required' => isset($_POST['task_details_required'][$key]) ? "YES" : "NO",
 						'task_allow_duplicates' => isset($_POST['task_allow_duplicates'][$key]) ? "YES" : "NO",
 						'task_enable_quantities' => isset($_POST['task_enable_quantities'][$key]) ? "YES" : "NO",
-						'task_details_text' => $_POST['task_details_text'][$key],
+						'task_details_text' => isset($_POST['task_details_text'][$key]) ? $_POST['task_details_text'][$key] : '',
 						'task_id'           => (isset($_POST['task_id'][$key]) && 0 != $_POST['task_id'][$key]) ? (int)$_POST['task_id'][$key] : -1,
 						), $key);
 			}
@@ -644,7 +731,7 @@ class PTA_SUS_Admin {
 						}
 						foreach ($check_dates as $key => $cdate) {
 							$signup_count = count($this->data->get_signups((int)$_POST['task_id'][$i], $cdate));
-							if ($signup_count > $_POST['task_qty'][$i]) {
+							if ($signup_count > 0 && isset($_POST['task_qty']) && $signup_count > $_POST['task_qty'][$i]) {
 								$task_err++;
 								$people = _n('person', 'people', $signup_count, 'pta_volunteer_sus');
 								if (!empty($task_err)) echo '<div class="error"><p><strong>';
@@ -1095,14 +1182,14 @@ class PTA_SUS_Admin {
 		echo '
 			<p>
 			<label for="sheet_chair_name">'.__('Chair Name(s):', 'pta_volunteer_sus').'</label>
-									      <input type="text" id="sheet_chair_name" name="sheet_chair_name" value="'.((isset($f['sheet_chair_name']) ? esc_attr($f['sheet_chair_name']) : '')).'" size="80">
-															<em>'.__('Separate multiple names with commas', 'pta_volunteer_sus').'</em>
-																				  </p>
-																				      <p>
-																					 <label for="sheet_chair_email">'.__('Chair Email(s):', 'pta_volunteer_sus').'</label>
-																												 <input type="text" id="sheet_chair_email" name="sheet_chair_email" value="'.((isset($f['sheet_chair_email']) ? esc_attr($f['sheet_chair_email']) : '')).'" size="80">
-																																		  <em>'.__('Separate multiple emails with commas', 'pta_volunteer_sus').'</em>
-																																							    </p>';
+	      	<input type="text" id="sheet_chair_name" name="sheet_chair_name" value="'.((isset($f['sheet_chair_name']) ? esc_attr($f['sheet_chair_name']) : '')).'" size="80">
+			<em>'.__('Separate multiple names with commas', 'pta_volunteer_sus').'</em>
+		  	</p>
+	      	<p>
+		 	<label for="sheet_chair_email">'.__('Chair Email(s):', 'pta_volunteer_sus').'</label>
+		 	<input type="text" id="sheet_chair_email" name="sheet_chair_email" value="'.((isset($f['sheet_chair_email']) ? esc_attr($f['sheet_chair_email']) : '')).'" size="80">
+		  	<em>'.__('Separate multiple emails with commas', 'pta_volunteer_sus').'</em>
+		    </p>';
 		// Allow other plugins to add fields to the form
 		do_action( 'pta_sus_sheet_form_after_contact_info', $f, $edit );
 		$content = isset($f['sheet_details']) ? wp_kses_post($f['sheet_details']) : '';

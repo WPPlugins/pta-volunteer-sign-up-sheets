@@ -7,15 +7,16 @@
      *
      * @var object $sheet
 	 */
-	
+if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
 //$tasks = $this->data->get_tasks($sheet_id); // redundant - already got tasks
 $all_task_dates = $this->data->get_all_task_dates((int)$sheet->id);
 // Allow extensions to add columns
 $columns = apply_filters('pta_sus_admin_view_signups_columns', array(
-	'task'      => __('Task/Item', 'pta_volunteer_sus'),
 	'date'      => __('Date', 'pta_volunteer_sus'),
+	'task'      => __('Task/Item', 'pta_volunteer_sus'),
 	'start'     => __('Start Time', 'pta_volunteer_sus'),
 	'end'       => __('End Time', 'pta_volunteer_sus'),
+	'slot'      => '#',
 	'name'      => __('Name', 'pta_volunteer_sus'),
 	'email'     => __('E-mail', 'pta_volunteer_sus'),
 	'phone'     => __('Phone', 'pta_volunteer_sus'),
@@ -77,22 +78,27 @@ $num_cols = count($columns);
             $task_title = apply_filters('pta_sus_admin_signup_display_task_title', esc_html($task->title), $task);
             $start = apply_filters( 'pta_sus_admin_signup_display_start', ("" == $task->time_start) ? '' : pta_datetime(get_option("time_format"), strtotime($task->time_start)), $task );
 			$end = apply_filters( 'pta_sus_admin_signup_display_end', ("" == $task->time_end) ? '' : pta_datetime(get_option("time_format"), strtotime($task->time_end)), $task );
-			$remaining_text = sprintf(__('%d remaining', 'pta_volunteer_sus'), (int)$remaining);
 			$add_url = '?page='.$this->admin_settings_slug.'_sheets&amp;sheet_id='.$sheet->id.'&amp;task_id='.$task->id.'&amp;date='.$tdate.'&amp;action=edit_signup';
 			$nonced_add_url = wp_nonce_url( $add_url, 'edit_signup', '_sus_nonce' );
 			for ($x=$i+1; $x<=$task->qty; $x++):
 			?>
-			<tr class="remaining">
-				<td><strong><?php echo esc_html($task_title); ?></strong></td>
-                <td><strong><?php echo esc_html($show_date); ?></strong></td>
-                <td><?php echo wp_kses_post($start); ?></td>
-                <td><?php echo wp_kses_post($end); ?></td>
-				<td class="remaining" ><strong><?php echo '#'.$x; ?></strong></td>
-                <?php for ($j = 1; $j <= ($num_cols - 6); $j++): ?>
-                    <td></td>
-                <?php endfor; ?>
-                <td class="add-signup"><a href="<?php echo esc_url($nonced_add_url); ?>" title="<?php echo esc_attr(__('Add Signup','pta_volunteer_sus')); ?>"><span class="dashicons dashicons-plus"></span></a></td>
-			</tr>
+            <tr class="remaining">
+                <?php foreach ($columns as $slug => $label):
+                    if('slot' === $slug) {
+                        ?>
+                        <td class="remaining" ><strong><?php echo '#'.$x; ?></strong></td>
+                        <?php
+                    } elseif ('actions' === $slug) {
+                        ?>
+                        <td class="add-signup"><a href="<?php echo esc_url($nonced_add_url); ?>" title="<?php echo esc_attr(__('Add Signup','pta_volunteer_sus')); ?>"><span class="dashicons dashicons-plus"></span></a></td>
+                        <?php
+                    } else {
+                        ?>
+                        <td class="<?php echo esc_attr($slug); ?>"><?php $this->output_signup_column_data($slug, $i+1, $sheet, $task, false, $show_date); ?></td>
+                        <?php
+                    }
+                endforeach; ?>
+            </tr>
 			<?php endfor; ?>
 			<?php endif; ?>
 		<?php endforeach; ?>

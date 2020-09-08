@@ -35,10 +35,6 @@ jQuery(document).ready(function($) {
         });
 
     $('#user_id').on('change', function(){
-        let userEmail = $('input[name=email]');
-        let firstName = $('input[name=firstname]');
-        let lastName = $('input[name=lastname]');
-        let userPhone = $('input[name=phone]');
         let userID = $(this).val();
         let data = {
             'action': 'pta_sus_get_user_data',
@@ -49,28 +45,57 @@ jQuery(document).ready(function($) {
         $.post(ajaxurl, data, function(response) {
             //console.log(response);
             if(response) {
-                if(response.firstname) {
-                    firstName.val(response.firstname);
-                } else {
-                    firstName.val('');
+                $.each(response, function(key,value) {
+                    let input = jQuery('input[name='+key+']');
+                    if(input.length) {
+                        input.val(value);
+                    }
+                });
+            }
+        });
+    });
+
+    let userSearch = $('#firstname');
+    userSearch.autocomplete({
+        source: function(request, response){
+
+            $.ajax({
+                type: 'POST',
+                url: ajaxurl,
+                data: {
+                action: 'pta_sus_user_search',
+                keyword: userSearch.val(),
+                security: PTASUS.ptaNonce
+                },
+                success:function(data) {
+                    //console.log(data);
+                    response(data);
+                },
+                error: function(errorThrown){
+                    console.log(errorThrown);
                 }
-                if(response.lastname) {
-                    lastName.val(response.lastname);
-                } else {
-                    lastName.val('');
-                }
-                if(response.phone) {
-                    userPhone.val(response.phone);
-                } else {
-                    userPhone.val('');
-                }
-                if(response.email) {
-                    userEmail.val(response.email);
-                } else {
-                    userEmail.val('');
+            })
+        },
+    });
+
+    userSearch.on( "autocompleteselect", function( event, ui ) {
+        //console.log(ui.item);
+        let userID = ui.item.user_id;
+        $('select[name=user_id] option[value='+userID+']').attr('selected','selected');
+        $.each(ui.item, function(key,value){
+            if('label' !== key && 'value' !== key && 'user_id' !== key) {
+                let input = jQuery('input[name='+key+']');
+                if(input.length) {
+                    input.val(value);
                 }
             }
         });
+        /*
+        $('input[name=email]').val(ui.item.email);
+        $('input[name=lastname]').val(ui.item.lastname);
+        $('input[name=phone]').val(ui.item.phone);
+
+         */
     });
 
     // Open details_text for checked values on page load
@@ -99,7 +124,7 @@ jQuery(document).ready(function($) {
         var last_css_id = $(".tasks LI").last().attr('id');
         var row_key = last_css_id.substr(last_css_id.indexOf("-") + 1);
         var default_text = PTASUS.default_text;
-        $(".add-task-after").on('click', function() {
+        $(document).on('click',".add-task-after", function() {
             $('.pta_sus_task_description').hide();
             row_key++;
             // Clone the last row
@@ -136,7 +161,7 @@ jQuery(document).ready(function($) {
             // Insert the new task row
             $(this).parent("LI").after(new_row);
             // Reset timepicker for the new row
-            new_row.find(".timepicker").removeClass('hasTimepicker').timepicker({
+            new_row.find(".pta-timepicker").removeClass('hasTimepicker').timepicker({
             showPeriod: true,
             showLeadingZero: true,
             defaultTime: '',
@@ -160,7 +185,7 @@ jQuery(document).ready(function($) {
             });
             return false;
         });
-        $(".remove-task").live('click', function() {
+        $(document).on('click', ".remove-task", function() {
             if ($('.tasks LI').length == 1) {
                 $(this).prev().trigger('click');
             }
@@ -181,15 +206,8 @@ jQuery(document).ready(function($) {
         sheetInfoText = sheetInfo.replace(regex, "\n").replace('&nbsp;', " ").replace('&nbsp;', " ");
     }
 
-    var ptaTable = $('#pta-sheet-signups').DataTable( {
+    let ptaTableParams = {
         order: [],
-        rowGroup: {
-            dataSrc: [ 0, 1 ]
-        },
-        columnDefs: [ {
-            targets: [ 1, 0 ],
-            visible: false
-        } ],
         dom: '<B>lfrtip',
         colReorder: true,
         responsive: false,
@@ -206,6 +224,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -223,6 +245,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -241,6 +267,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -258,6 +288,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -277,53 +311,11 @@ jQuery(document).ready(function($) {
                     this.disable();
                 }
             },
-            {
-                text: PTASUS.disableGrouping,
-                action: function ( e, dt, node, config ) {
-                    ptaTable.rowGroup().disable().draw();
-                    this.disable();
-                }
-            }
         ]
-    } );
+    };
 
-    ptaTable.columns( '.select-filter' ).every( function () {
-        var that = this;
-
-        // Create the select list and search operation
-        var select = $('<select />')
-            .appendTo(
-                this.footer()
-            )
-            .on( 'change', function () {
-                var seachVal = $.fn.dataTable.util.escapeRegex(
-                    $(this).val()
-                );
-                that.search( seachVal ? '^'+seachVal+'$' : '', true, false ).draw();
-            } );
-
-        // Get the search data for the first column and add to the select list
-        select.append( $('<option value="">'+ PTASUS.showAll +'</option>') );
-        this
-            .cache( 'search' )
-            .sort()
-            .unique()
-            .each( function ( d ) {
-                if('' !== d) {
-                    select.append( $('<option value="'+d+'">'+d+'</option>') );
-                }
-            } );
-    } );
-
-    var allTable = $('#pta-all-data').DataTable( {
+    let allTableParams = {
         order: [],
-        rowGroup: {
-            dataSrc: [ 0, 1, 2 ]
-        },
-        columnDefs: [ {
-            targets: [ 2, 1, 0 ],
-            visible: false
-        } ],
         dom: '<B>lfrtip',
         colReorder: true,
         responsive: false,
@@ -340,6 +332,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -357,6 +353,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -375,6 +375,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -392,6 +396,10 @@ jQuery(document).ready(function($) {
                     columns: ':visible',
                     format: {
                         body: function ( data, column, row ) {
+                            // remove hidden timestamp for date sorting
+                            if(data.match(/<span class="pta-sortdate">/)) {
+                                data = data.substring(45);
+                            }
                             var a = data.replace( /<br\s*\/?>/ig, "\n" ).replace('&nbsp;', " ").replace('&nbsp;', " ");
                             var content = $('<div>' + a + '</div>');
                             content.find('a').replaceWith(function() { return this.childNodes; });
@@ -411,15 +419,78 @@ jQuery(document).ready(function($) {
                     this.disable();
                 }
             },
-            {
-                text: PTASUS.disableGrouping,
-                action: function ( e, dt, node, config ) {
-                    allTable.rowGroup().disable().draw();
-                    this.disable();
-                }
-            }
         ]
+    };
+
+    if(!PTASUS.disableAdminGrouping) {
+        ptaTableParams.rowGroup = {
+            dataSrc: [ 0, 1 ],
+            startRender: function ( rows, group, level ) {
+                return group;
+            }
+        };
+        ptaTableParams.columnDefs = [{targets: [ 0, 1 ], visible: false}]
+        ptaTableParams.buttons.push({
+            text: PTASUS.disableGrouping,
+            action: function ( e, dt, node, config ) {
+                ptaTable.rowGroup().disable().draw();
+                this.disable();
+            }
+        });
+        allTableParams.rowGroup = {
+            dataSrc: [ 0, 1, 2 ],
+            startRender: function ( rows, group, level ) {
+                return group;
+            }
+        };
+        allTableParams.columnDefs = [{targets: [ 0, 1, 2 ], visible: false}]
+        allTableParams.buttons.push({
+            text: PTASUS.disableGrouping,
+            action: function ( e, dt, node, config ) {
+                allTable.rowGroup().disable().draw();
+                this.disable();
+            }
+        });
+        //console.log(ptaTableParams);
+        //console.log(allTableParams);
+    }
+
+    var ptaTable = $('#pta-sheet-signups').DataTable( ptaTableParams );
+
+    ptaTable.columns( '.select-filter' ).every( function () {
+        var that = this;
+
+        // Create the select list and search operation
+        var select = $('<select />')
+            .appendTo(
+                this.footer()
+            )
+            .on( 'change', function () {
+                var searchVal = $.fn.dataTable.util.escapeRegex(
+                    $(this).val()
+                );
+                that.search( searchVal ? '^'+searchVal+'$' : '', true, false ).draw();
+            } );
+
+        // Get the search data for the first column and add to the select list
+        select.append( $('<option value="">'+ PTASUS.showAll +'</option>') );
+        this
+            .cache( 'search' )
+            .sort()
+            .unique()
+            .each( function ( d ) {
+                if('' !== d) {
+                    let showVal = d;
+                    // remove hidden timestamp for date sorting
+                    if(d.match(/\|/)) {
+                        showVal = d.substring(11);
+                    }
+                    select.append( $('<option value="'+d+'">'+showVal+'</option>') );
+                }
+            } );
     } );
+
+    var allTable = $('#pta-all-data').DataTable( allTableParams );
 
     allTable.columns( '.select-filter' ).every( function () {
         var that = this;
@@ -444,7 +515,12 @@ jQuery(document).ready(function($) {
             .unique()
             .each( function ( d ) {
                 if('' !== d) {
-                    select.append( $('<option value="'+d+'">'+d+'</option>') );
+                    let showVal = d;
+                    // remove hidden timestamp for date sorting
+                    if(d.match(/\|/)) {
+                        showVal = d.substring(11);
+                    }
+                    select.append( $('<option value="'+d+'">'+showVal+'</option>') );
                 }
             } );
     } );

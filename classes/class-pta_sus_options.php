@@ -94,6 +94,7 @@ class PTA_SUS_Options {
 	    add_settings_field('show_full_name', __('Show full name?', 'pta_volunteer_sus'), array($this, 'show_full_name_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_remaining', __('Consolidate remaining slots?', 'pta_volunteer_sus'), array($this, 'show_remaining_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('hide_details_qty', __('Hide Details and Quantities', 'pta_volunteer_sus'), array($this, 'hide_details_qty_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+	    add_settings_field('hide_signups_details_qty', __('Hide User Signups Details and Quantities', 'pta_volunteer_sus'), array($this, 'hide_signups_details_qty_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('hide_contact_info', __('Hide chair contact info from public?', 'pta_volunteer_sus'), array($this, 'hide_contact_info_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_ongoing_in_widget', __('Show Ongoing events in Widget?', 'pta_volunteer_sus'), array($this, 'show_ongoing_in_widget_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_ongoing_last', __('Show Ongoing events last?', 'pta_volunteer_sus'), array($this, 'show_ongoing_last_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
@@ -115,6 +116,8 @@ class PTA_SUS_Options {
 	    add_settings_field('signup_search_tables', __('Live Search Tables', 'pta_volunteer_sus'), array($this, 'signup_search_tables_select'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('admin_only_settings', __('Admin Only Settings Access?', 'pta_volunteer_sus'), array($this, 'admin_only_settings_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('disable_datei18n', __('Disable Date/Time Translation?', 'pta_volunteer_sus'), array($this, 'disable_datei18n_settings_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+	    add_settings_field('disable_grouping', __('Disable Grouping?', 'pta_volunteer_sus'), array($this, 'disable_grouping_settings_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+	    add_settings_field('show_all_slots_for_all_data', __('Show All Slots for All Data?', 'pta_volunteer_sus'), array($this, 'show_all_slots_for_all_data_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('hide_donation_button', __('Hide donation button?', 'pta_volunteer_sus'), array($this, 'hide_donation_button_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 
         // Email Settings
@@ -234,6 +237,7 @@ class PTA_SUS_Options {
             'hide_donation_button' => 'bool',
 		    'signup_search_tables' => 'text',
 		    'hide_details_qty' => 'bool',
+		    'hide_signups_details_qty' => 'bool',
 		    'signup_redirect' => 'bool',
             'phone_required' => 'bool',
             'details_required' => 'bool',
@@ -245,7 +249,9 @@ class PTA_SUS_Options {
             'show_dates_csv_export' => 'bool',
             'no_global_overlap' => 'bool',
 		    'admin_only_settings' => 'bool',
-            'disable_datei18n' => 'bool'
+            'disable_datei18n' => 'bool',
+            'disable_grouping' => 'bool',
+            'show_all_slots_for_all_data' => 'bool'
     		);
     	return $this->validate_options($inputs, $fields, $options);
     }
@@ -314,7 +320,8 @@ class PTA_SUS_Options {
             'name'          => 'pta_volunteer_sus_main_options[volunteer_page_id]',
             'selected'      => $this->main_options['volunteer_page_id'],
             'show_option_none'  => __('None', 'pta_volunteer_sus'),
-            'option_none_value' => 0
+            'option_none_value' => 0,
+            'post_status' => array('publish','private')
             );
         wp_dropdown_pages( $args );
         echo '<em> ' . __('The page where you put the shortcode</em> [pta_sign_up_sheet] <em>to generate the main sign-ups page. If you are using the widget, this MUST be set to a page with the main shortcode on it, or your widget links will NOT work!', 'pta_volunteer_sus') . '</em>';
@@ -325,7 +332,8 @@ class PTA_SUS_Options {
             'name'          => 'pta_volunteer_sus_integration_options[directory_page_id]',
             'selected'      => $this->integration_options['directory_page_id'],
             'show_option_none'  => __('None', 'pta_volunteer_sus'),
-            'option_none_value' => 0
+            'option_none_value' => 0,
+            'post_status' => array('publish','private')
             );
         wp_dropdown_pages( $args );
         echo '<em> ' . __('The member directory page where you put the shortcode [pta_member_directory]', 'pta_volunteer_sus') . '</em>';
@@ -336,7 +344,8 @@ class PTA_SUS_Options {
             'name'          => 'pta_volunteer_sus_integration_options[contact_page_id]',
             'selected'      => $this->integration_options['contact_page_id'],
             'show_option_none'  => __('None', 'pta_volunteer_sus'),
-            'option_none_value' => 0
+            'option_none_value' => 0,
+            'post_status' => array('publish','private')
             );
         wp_dropdown_pages( $args );
         echo '<em> ' . __('The member directory contact form page where you put the shortcode [pta_member_contact] if you are using the separate contact form.', 'pta_volunteer_sus') . '</em>';
@@ -472,6 +481,18 @@ class PTA_SUS_Options {
 		?>
 		<input name="pta_volunteer_sus_main_options[hide_details_qty]" type="checkbox" value="1" <?php echo $checked; ?> />
 		<em><?php _e('If checked the item details and quantity fields will be hidden from the task list on the sheet details page.', 'pta_volunteer_sus'); ?></em>
+		<?php
+	}
+
+	public function hide_signups_details_qty_checkbox() {
+		if(isset($this->main_options['hide_signups_details_qty']) && true === $this->main_options['hide_signups_details_qty']) {
+			$checked = 'checked="checked"';
+		} else {
+			$checked = '';
+		}
+		?>
+		<input name="pta_volunteer_sus_main_options[hide_signups_details_qty]" type="checkbox" value="1" <?php echo $checked; ?> />
+		<em><?php _e('If checked the item details and quantity fields will be hidden from the list of User Signups, when a user is signed in.', 'pta_volunteer_sus'); ?></em>
 		<?php
 	}
 
@@ -829,6 +850,32 @@ class PTA_SUS_Options {
 		<?php
 		echo __( 'YES.', 'pta_volunteer_sus' ) . ' <em> ' . __( 'Check this to disable the WordPress Date/Time Translation function, and to use the simple PHP Date format function instead (not translatable). This will fix issues with times shown due to other plugins that set a timezone offset after the changes in WordPress version 5.3', 'pta_volunteer_sus' ) . '</em>';
 	}
+
+	public function disable_grouping_settings_checkbox() {
+        if ( isset( $this->main_options['disable_grouping'] ) && true === $this->main_options['disable_grouping'] ) {
+			$checked = 'checked="checked"';
+		} else {
+			$checked = '';
+		}
+		?>
+        <input name="pta_volunteer_sus_main_options[disable_grouping]" type="checkbox"
+               value="1" <?php echo $checked; ?> />
+		<?php
+		echo __( 'YES.', 'pta_volunteer_sus' ) . ' <em> ' . __( 'Check this to disable the row grouping feature of DataTables on the admin side View Signups and View All Data pages. Checking this will completely disable that feature and show all columns by default.', 'pta_volunteer_sus' ) . '</em>';
+    }
+
+    public function show_all_slots_for_all_data_checkbox() {
+        if ( isset( $this->main_options['show_all_slots_for_all_data'] ) && true === $this->main_options['show_all_slots_for_all_data'] ) {
+			$checked = 'checked="checked"';
+		} else {
+			$checked = '';
+		}
+		?>
+        <input name="pta_volunteer_sus_main_options[show_all_slots_for_all_data]" type="checkbox"
+               value="1" <?php echo $checked; ?> />
+		<?php
+		echo __( 'YES.', 'pta_volunteer_sus' ) . ' <em> ' . __( 'Check this to show each empty slot in its own row on the admin View/Export ALL Data page. Useful in you want to print a manual signup form for multiple sheets at once. NOTE that this will greatly slow down the load time and dataTables initialization time of that page.', 'pta_volunteer_sus' ) . '</em>';
+    }
 
     public function confirmation_email_template_textarea_input() {
         echo "<textarea id='confirmation_email_template' name='pta_volunteer_sus_email_options[confirmation_email_template]' cols='55' rows='15' >";

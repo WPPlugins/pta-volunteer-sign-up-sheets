@@ -66,7 +66,7 @@ class PTA_SUS_Public {
         
         add_action('wp_enqueue_scripts', array($this, 'add_css_and_js_to_frontend'));
 
-        add_action('wp_loaded', array($this, 'ajax_actions'));
+        //add_action('wp_loaded', array($this, 'ajax_actions'));
         add_action('wp_loaded', array($this, 'process_signup_form'));
         add_action('wp_loaded', array($this, 'set_up_filters'));
         
@@ -78,52 +78,6 @@ class PTA_SUS_Public {
 
         
     } // Construct
-
-    public function ajax_actions() {
-		if (isset($_GET['pta_pub_action']) && $_GET['pta_pub_action']=='autocomplete_volunteer' && current_user_can('manage_signup_sheets')) {
-
-			$return=array();
-			if (!$this->main_options['enable_signup_search'] || !isset($_GET["q"])) {
-			  echo json_encode($return);
-			  return;
-			}
-
-			$tables = $this->main_options['signup_search_tables'];
-
-			$user_ids = array();
-
-			if('signups' === $tables || 'both' === $tables) {
-				$results = $this->data->get_signups2($_GET["q"]);
-				foreach($results as $item) {
-					$record = array();
-					$record['user_id'] = $user_ids[]  = absint($item->user_id);
-					$record['lastname']  = esc_html($item->lastname);
-					$record['firstname'] = esc_html($item->firstname);
-					$record['email']     = esc_html($item->email);
-					$record['phone']     = esc_html($item->phone);
-					$return[]  = $record;
-				}
-			}
-
-			if('users' === $tables || 'both' === $tables) {
-				$users = $this->data->get_users($_GET["q"]);
-				foreach($users as $user) {
-					if(!in_array($user->ID, $user_ids)) {
-						$record = array();
-						$record['user_id'] = absint($user->ID);
-						$record['lastname']  = esc_html(get_user_meta($user->ID, 'last_name', true));
-						$record['firstname'] = esc_html(get_user_meta($user->ID, 'first_name', true));
-						$record['email']     = esc_html($user->user_email);
-						$record['phone']     = esc_html(get_user_meta($user->ID, 'billing_phone', true));
-						$return[]  = $record;
-					}
-				}
-			}
-
-			echo json_encode($return);
-			exit;
-		}
-    }
 
     public function set_up_filters() {
         // Set up some public output strings used by multiple functions
@@ -186,8 +140,8 @@ class PTA_SUS_Public {
 
             //Error Handling
             if (
-                empty($posted['signup_firstname'])
-                || empty($posted['signup_lastname'])
+                empty(sanitize_text_field($posted['signup_firstname']))
+                || empty(sanitize_text_field($posted['signup_lastname']))
                 || empty($posted['signup_email'])
                 || empty($posted['signup_validate_email'])
                 || (false == $this->main_options['no_phone'] && empty($posted['signup_phone']) && $this->phone_required)
@@ -534,7 +488,7 @@ class PTA_SUS_Public {
 					    $return .= wp_kses_post($sheet->details);
 				    }
 				    $open_spots = ($this->data->get_sheet_total_spots($sheet->id) - $this->data->get_sheet_signup_count($sheet->id));
-				    if ($open_spots > 0) {
+				    if ($open_spots > 0 && !$sheet->no_signups) {
 					    $return .= '<h3 class="pta-sus sign-up-header">'.apply_filters( 'pta_sus_public_output', __('Sign up below...', 'pta_volunteer_sus'), 'sign_up_below' ).'</h3>';
 				    } elseif (!$sheet->no_signups) {
 					    $return .= '<h3 class="pta-sus filled-header">'.apply_filters( 'pta_sus_public_output', __('All spots have been filled.', 'pta_volunteer_sus'), 'sheet_all_spots_filled' ).'</h3>';
@@ -558,12 +512,19 @@ class PTA_SUS_Public {
 	    return $return;
     }
     
-    public function get_user_signups_list() {
+    public function get_user_signups_list($atts) {
     	$return = '';
 	    $current_user = wp_get_current_user();
 	    if ( !($current_user instanceof WP_User) )
 		    return '';
-	
+		/**
+	     * @var string $show_time
+	     */
+	    extract( shortcode_atts( array(
+		    'show_time' => 'yes'
+	    ), $atts, 'pta_user_signups' ) );
+	    $times = 'no' !== $show_time;
+	    $details = empty($this->main_options['hide_signups_details_qty']) || false == $this->main_options['hide_signups_details_qty'];
 	    $signups = apply_filters( 'pta_sus_user_signups', $this->data->get_user_signups($current_user->ID) );
 	    if ($signups) {
 		    $return .= apply_filters( 'pta_sus_before_user_signups_list_headers', '' );
@@ -590,7 +551,7 @@ class PTA_SUS_Public {
 		
 		    $return .= apply_filters( 'pta_sus_user_signups_list_headers_after_task', '', $this->use_divs );
 		    
-		    if ($this->show_time) {
+		    if ($times) {
 			    if($this->use_divs) {
 				    $return .='
                                 <div class="column-start-time head" style="text-align:right;">'.esc_html($this->start_time_header).'</div>
@@ -601,18 +562,24 @@ class PTA_SUS_Public {
                                 <th class="column-time end" style="text-align:right;">'.esc_html($this->end_time_header).'</th>';
 			    }
 		    }
-		    
+
+		    if($details) {
+		    	if($this->use_divs) {
+				    $return .= '
+	                                <div class="column-details head" style="text-align:center;">'.esc_html($this->item_details_header).'</div>
+	                                <div class="column-qty head" style="text-align:center;">'.esc_html($this->item_qty_header).'</div>';
+			    } else {
+				    $return .= '
+	                                <th class="column-details" style="text-align:center;">'.esc_html($this->item_details_header).'</th>
+	                                <th class="column-qty" style="text-align:center;">'.esc_html($this->item_qty_header).'</th>';
+			    }
+		    }
+
 		    if($this->use_divs) {
-			    $return .= '
-                                <div class="column-details head" style="text-align:center;">'.esc_html($this->item_details_header).'</div>
-                                <div class="column-qty head" style="text-align:center;">'.esc_html($this->item_qty_header).'</div>
-                                <div class="column-clear_link head">&nbsp;</div>
+			    $return .= '<div class="column-clear_link head">&nbsp;</div>
                             </div>';
 		    } else {
-			    $return .= '
-                                <th class="column-details" style="text-align:center;">'.esc_html($this->item_details_header).'</th>
-                                <th class="column-qty" style="text-align:center;">'.esc_html($this->item_qty_header).'</th>
-                                <th class="column-clear_link">&nbsp;</th>
+			    $return .= '<th class="column-clear_link">&nbsp;</th>
                             </tr>
                         </thead>
                         <tbody>';
@@ -644,7 +611,7 @@ class PTA_SUS_Public {
 			
 			    $return .= apply_filters( 'pta_sus_user_signups_list_content_after_task', '', $signup, $this->use_divs );
 			    
-			    if ($this->show_time) {
+			    if ($times) {
 				    if($this->use_divs) {
 					    $return .='
                             <div class="column-start-time" style="text-align:right;">'.(("" == $signup->time_start) ? esc_html($this->na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start)) ).'</div>
@@ -656,19 +623,25 @@ class PTA_SUS_Public {
 				    }
 				    
 			    }
+			    if($details) {
+			    	if($this->use_divs) {
+					    $return .= '
+	                            <div class="column-item" style="text-align:center;">'.((" " !== $signup->item) ? esc_html($signup->item) : esc_html($this->na_text) ).'</div>
+	                            <div class="column-qty" style="text-align:center;">'.(("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($this->na_text) ).'</div>';
+				    } else {
+					    $return .= '
+	                            <td style="text-align:center;">'.((" " !== $signup->item) ? esc_html($signup->item) : esc_html($this->na_text) ).'</td>
+	                            <td style="text-align:center;">'.(("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($this->na_text) ).'</td>';
+				    }
+			    }
 			    if($this->use_divs) {
-				    $return .= '
-                            <div class="column-item" style="text-align:center;">'.((" " !== $signup->item) ? esc_html($signup->item) : esc_html($this->na_text) ).'</div>
-                            <div class="column-qty" style="text-align:center;">'.(("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($this->na_text) ).'</div>
-                            <div class="column-clear" style="text-align:right;"><a class="pta-sus-link clear-signup" href="'.esc_url($clear_url).'">'.esc_html($clear_text).'</a></div>
+				    $return .= '<div class="column-clear" style="text-align:right;"><a class="pta-sus-link clear-signup" href="'.esc_url($clear_url).'">'.esc_html($clear_text).'</a></div>
                         </div>';
 			    } else {
-				    $return .= '
-                            <td style="text-align:center;">'.((" " !== $signup->item) ? esc_html($signup->item) : esc_html($this->na_text) ).'</td>
-                            <td style="text-align:center;">'.(("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($this->na_text) ).'</td>
-                            <td style="text-align:right;"><a class="pta-sus-link clear-signup" href="'.esc_url($clear_url).'">'.esc_html($clear_text).'</a></td>
+				    $return .= '<td style="text-align:right;"><a class="pta-sus-link clear-signup" href="'.esc_url($clear_url).'">'.esc_html($clear_text).'</a></td>
                         </tr>';
 			    }
+
 		    }
 		    
 		    if($this->use_divs) {
@@ -683,18 +656,8 @@ class PTA_SUS_Public {
     }
 
     public function process_user_signups_shortcode($atts) {
-	    /**
-	     * @var string $show_time
-	     */
-	    extract( shortcode_atts( array(
-		    'show_time' => true,
-	    ), $atts, 'pta_user_signups' ) );
-	    if ( $show_time === 'no') {
-		    $this->show_time = false;
-	    } else {
-		    $this->show_time = true;
-	    }
-    	$return = $this->get_user_signups_list();
+
+    	$return = $this->get_user_signups_list($atts);
     	if(empty($return)) {
     		$return = __('You do not have any current signups', 'pta_volunteer_sus');
 	    }
@@ -857,7 +820,7 @@ class PTA_SUS_Public {
                     $return .= '<p>'. apply_filters( 'pta_sus_public_output', __('Please login to view and edit your volunteer sign ups.', 'pta_volunteer_sus'), 'user_not_loggedin_signups_list_message' ).'</p>';
                 }
             } else {
-                $user_signups_list = $this->get_user_signups_list();
+                $user_signups_list = $this->get_user_signups_list($atts);
                 $return .= apply_filters('pta_sus_display_user_signups_table', $user_signups_list);
             }
 
@@ -1186,13 +1149,23 @@ class PTA_SUS_Public {
         $form .= apply_filters( 'pta_sus_signup_form_before_form_fields', '<br/>', $task, $date );
 		// Give other plugins a chance to modify signup data
 		$posted = apply_filters('pta_sus_signup_posted_values', $_POST);
-        if ( is_user_logged_in() ) {
+		$values = array(
+			'signup_user_id' => isset($posted['signup_user_id']) ? absint($posted['signup_user_id']) : '',
+			'signup_firstname' => isset($posted['signup_firstname']) ? sanitize_text_field($posted['signup_firstname']) : '',
+			'signup_lastname' => isset($posted['signup_lastname']) ? sanitize_text_field($posted['signup_lastname']) : '',
+			'signup_email' => isset($posted['signup_email']) ? sanitize_email($posted['signup_email']) : '',
+			'signup_validate_email' => isset($posted['signup_validate_email']) ? sanitize_email($posted['signup_validate_email']) : '',
+			'signup_phone' => isset($posted['signup_phone']) ? sanitize_text_field($posted['signup_phone']) : ''
+		);
+		$readonly_first="";
+        $readonly_last="";
+        $readonly_email="";
+        // Prefill user data if they are signed in and not admin or signup sheet manager - don't change if posted (form error)
+        if ( is_user_logged_in() && !isset($_POST['pta_sus_form_mode']) ) {
             $current_user = wp_get_current_user();
-            if ( !($current_user instanceof WP_User) )
-               return;           
-            $readonly_first="";
-            $readonly_last="";
-            $readonly_email="";
+            if ( !($current_user instanceof WP_User) ) {
+            	wp_die('Not a valid user');
+            }
             if ( isset($this->main_options['login_required_signup']) && true === $this->main_options['login_required_signup']
                  && isset($this->main_options['readonly_signup']) && true === $this->main_options['readonly_signup']
                  && !current_user_can('manage_signup_sheets') ) {
@@ -1202,72 +1175,49 @@ class PTA_SUS_Public {
                   $readonly_last="readonly='readonly'";
                $readonly_email="readonly='readonly'";
 	        }
-            // Prefill user data if they are signed in
+            // Only populate values if regular user or if admin/manager and not using live search
+	        if(!(current_user_can( 'manage_signup_sheets') && true === $this->main_options['enable_signup_search'])) {
+	        	$values['signup_user_id'] = $current_user->ID;
+	            $values['signup_firstname'] = $current_user->user_firstname;
+	            $values['signup_lastname'] = $current_user->user_lastname;
+	            $values['signup_email'] = $current_user->user_email;
+	            $values['signup_validate_email'] = $current_user->user_email;
+	            if (!$this->main_options['no_phone'] ) {
+	                $phone = apply_filters('pta_sus_user_phone', get_user_meta( $current_user->ID, 'billing_phone', true ), $current_user );
+	                $values['signup_phone'] = $phone;
+	            }
+				$values = apply_filters('pta_sus_prefilled_user_signup_values', $values);
+	        }
+        }
+        // Default User Fields
+        if (!is_user_logged_in() && false == $this->main_options['disable_signup_login_notice']) {
+            $form .= '<p>'.apply_filters( 'pta_sus_public_output', __('If you have an account, it is strongly recommended that you <strong>login before you sign up</strong> so that you can view and edit all your signups.', 'pta_volunteer_sus'), 'signup_login_notice' ).'</p>';
+        }
+        $form .= '
+		<form name="pta_sus_signup_form" method="post" action="">
+			<input type="hidden" name="signup_user_id" value="'.$values['signup_user_id'].'" />
+			<p>
+				<label class="required" for="signup_firstname">'.$firstname_label.'</label>
+				<input type="text" class="required" id="signup_firstname" name="signup_firstname" value="'.((isset($values['signup_firstname'])) ? stripslashes(esc_attr($values['signup_firstname'])) : '').'" '.$readonly_first.' required />
+			</p>
+			<p>
+				<label class="required" for="signup_lastname">'.$lastname_label.'</label>
+				<input type="text" class="required" id="signup_lastname" name="signup_lastname" value="'.((isset($values['signup_lastname'])) ? stripslashes(esc_attr($values['signup_lastname'])) : '').'" '.$readonly_last.' required />
+			</p>
+			<p>
+				<label class="required" for="signup_email">'.$email_label.'</label>
+				<input type="email" class="required email" id="signup_email" name="signup_email" value="'.((isset($values['signup_email'])) ? esc_attr($values['signup_email']) : '').'" '.$readonly_email.' required />
+			</p>
+			<p>
+				<label class="required" for="signup_validate_email">'.$validate_email_label.'</label>
+				<input type="email" class="required email" id="signup_validate_email" name="signup_validate_email" value="'.((isset($values['signup_validate_email'])) ? esc_attr($values['signup_validate_email']) : '').'" '.$readonly_email.' required />
+			</p>';
+        if( false == $this->main_options['no_phone'] ) {
             $form .= '
-		    <form name="pta_sus_signup_form" id="pta_sus_signup_form" method="post" action="">
-                <input type="hidden" name="signup_user_id" value="'.$current_user->ID.'" />
-				<p>
-					<label class="required" for="signup_firstname">'.$firstname_label.'</label>
-					<input type="text" id="signup_firstname" name="signup_firstname" value="'. esc_attr($current_user->user_firstname) .'" '.$readonly_first.' required />
-				</p>
-				<p>
-					<label class="required" for="signup_lastname">'.$lastname_label.'</label>
-					<input type="text" id="signup_lastname" name="signup_lastname" value="'. esc_attr($current_user->user_lastname) .'" '.$readonly_last.' required />
-				</p>
-				<p>
-					<label class="required" for="signup_email">'.$email_label.'</label>
-					<input type="text" id="signup_email" name="signup_email" value="'. esc_attr($current_user->user_email) .'" '.$readonly_email.' required />
-				</p>';
-            if (!empty($readonly_email)) {
-                $form .= '<input type="hidden" id="signup_validate_email" name="signup_validate_email" value="'. esc_attr($current_user->user_email) .'" />';
-            } else {
-                $form .= '
-				<p>
-					<label class="required" for="signup_validate_email">'.$validate_email_label.'</label>
-					<input type="text" id="signup_validate_email" name="signup_validate_email" value="'. esc_attr($current_user->user_email) .'" required />
-				</p>';
-            }
-
-            if (!$this->main_options['no_phone'] ) {
-                // Using Woocommerce to handle site registrations stores a "billing_phone" user meta field
-                // since we set single to "true", this will return an empty string if the field doesn't exist
-                $phone = apply_filters('pta_sus_user_phone', get_user_meta( $current_user->ID, 'billing_phone', true ), $current_user );
-                $form .= '
-                <p>
-                    <label class="'.esc_attr($phone_required).'" for="signup_phone">'.$phone_label.'</label>
-                    <input type="text" id="signup_phone" name="signup_phone" value="'. esc_attr($phone).'" '.esc_attr($phone_required).' />
-                </p>';
-            }
-        } else { 
-        	// If not signed in, get the user data
-            if (false == $this->main_options['disable_signup_login_notice']) {
-                $form .= '<p>'.apply_filters( 'pta_sus_public_output', __('If you have an account, it is strongly recommended that you <strong>login before you sign up</strong> so that you can view and edit all your signups.', 'pta_volunteer_sus'), 'signup_login_notice' ).'</p>';
-            }
-            $form .= '
-			<form name="pta_sus_signup_form" method="post" action="">
-				<p>
-					<label class="required" for="signup_firstname">'.$firstname_label.'</label>
-					<input type="text" class="required" id="signup_firstname" name="signup_firstname" value="'.((isset($posted['signup_firstname'])) ? stripslashes(esc_attr($posted['signup_firstname'])) : '').'" required />
-				</p>
-				<p>
-					<label class="required" for="signup_lastname">'.$lastname_label.'</label>
-					<input type="text" class="required" id="signup_lastname" name="signup_lastname" value="'.((isset($posted['signup_lastname'])) ? stripslashes(esc_attr($posted['signup_lastname'])) : '').'" required />
-				</p>
-				<p>
-					<label class="required" for="signup_email">'.$email_label.'</label>
-					<input type="email" class="required email" id="signup_email" name="signup_email" value="'.((isset($posted['signup_email'])) ? esc_attr($posted['signup_email']) : '').'" required />
-				</p>
-				<p>
-					<label class="required" for="signup_validate_email">'.$validate_email_label.'</label>
-					<input type="email" class="required email" id="signup_validate_email" name="signup_validate_email" value="'.((isset($posted['signup_validate_email'])) ? esc_attr($posted['signup_validate_email']) : '').'" required />
-				</p>';
-            if( false == $this->main_options['no_phone'] ) {
-                $form .= '
-                <p>
-                    <label class="'.esc_attr($phone_required).'" for="signup_phone">'.$phone_label.'</label>
-                    <input type="tel" class="phone '.$phone_required.'" id="signup_phone" name="signup_phone" value="'.((isset($posted['signup_phone'])) ? esc_attr($posted['signup_phone']) : '').'" '.esc_attr($phone_required).' />
-                </p>';
-            }
+            <p>
+                <label class="'.esc_attr($phone_required).'" for="signup_phone">'.$phone_label.'</label>
+                <input type="tel" class="phone '.$phone_required.'" id="signup_phone" name="signup_phone" value="'.((isset($values['signup_phone'])) ? esc_attr($values['signup_phone']) : '').'" '.esc_attr($phone_required).' />
+            </p>';
         }
 
         $form .= apply_filters( 'pta_sus_signup_form_before_details_field', '', $task, $date );
@@ -1338,6 +1288,10 @@ class PTA_SUS_Public {
 		    wp_enqueue_style( 'pta-sus-autocomplete' );
 		    wp_enqueue_script( 'jquery-ui-autocomplete' );
 		    wp_enqueue_script( 'pta-sus-frontend', plugins_url( '../assets/js/frontend.js', __FILE__ ) );
+		    wp_localize_script( 'pta-sus-frontend', 'ptaSUS', array(
+				'ajaxurl' => admin_url( 'admin-ajax.php' ),
+				'ptanonce' => wp_create_nonce( 'ajax-pta-nonce' )
+			) );
 	    }
     }
 
