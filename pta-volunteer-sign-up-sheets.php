@@ -3,7 +3,7 @@
 Plugin Name: Volunteer Sign Up Sheets
 Plugin URI: http://wordpress.org/plugins/pta-volunteer-sign-up-sheets
 Description: Volunteer Sign Up Sheets and Management from Stephen Sherrard Plugins
-Version: 3.2.9
+Version: 3.6.0
 Author: Stephen Sherrard
 Author URI: https://stephensherrardplugins.com
 License: GPL2
@@ -18,7 +18,7 @@ if (!defined('PTA_VOLUNTEER_SUS_VERSION_KEY'))
     define('PTA_VOLUNTEER_SUS_VERSION_KEY', 'pta_volunteer_sus_version');
 
 if (!defined('PTA_VOLUNTEER_SUS_VERSION_NUM'))
-    define('PTA_VOLUNTEER_SUS_VERSION_NUM', '3.2.9');
+    define('PTA_VOLUNTEER_SUS_VERSION_NUM', '3.6.0');
 
 if (!defined('PTA_VOLUNTEER_SUS_DIR'))
 	define('PTA_VOLUNTEER_SUS_DIR', plugin_dir_path( __FILE__ ) );
@@ -39,7 +39,7 @@ class PTA_Sign_Up_Sheet {
 	
     public $data;
     public $public = false;
-    private $emails;
+    public $emails;
     public $db_version = '3.0.0';
     public $main_options;
     public $admin = null;
@@ -82,7 +82,7 @@ class PTA_Sign_Up_Sheet {
     public function register_scripts() {
 	    // register some scripts, so they can be used elsewhere
 	    wp_register_style( 'pta-datatables-style', plugins_url( 'datatables/datatables.min.css', __FILE__ ) );
-	    wp_register_script('pta-datatables', plugins_url( 'datatables/datatables.min.js' , __FILE__ ), array( 'jquery' ),'1.10.20',true);
+	    wp_register_script('pta-datatables', plugins_url( 'datatables/datatables.min.js' , __FILE__ ), array( 'jquery' ),'1.10.23',true);
 	    wp_register_script( 'jquery-plugin', plugins_url( 'assets/js/jquery.plugin.min.js' , __FILE__ ), array( 'jquery' ) );
 	    wp_register_script( 'pta-jquery-datepick', plugins_url( 'assets/js/jquery.datepick.min.js' , __FILE__ ), array( 'jquery','jquery-plugin' ), '5.1.0' );
 	    wp_register_style( 'pta-jquery-datepick', plugins_url( 'assets/css/jquery.datepick.css', __FILE__ ) );
@@ -220,6 +220,7 @@ class PTA_Sign_Up_Sheet {
 
         // Run our reminders email check
         $this->emails->send_reminders();
+        $this->emails->send_reschedule_emails();
 
         // If automatic clearing of expired signups is enabled, run the check
         if($this->main_options['clear_expired_signups']) {
@@ -291,7 +292,8 @@ class PTA_Sign_Up_Sheet {
             'admin_only_settings' => false,
             'disable_datei18n' => false,
 	        'disable_grouping' => false,
-	        'show_all_slots_for_all_data' => false
+	        'show_all_slots_for_all_data' => false,
+	        'skip_signups_check' => false
         );
         $options = get_option( 'pta_volunteer_sus_main_options', $defaults );
         // Make sure each option is set -- this helps if new options have been added during plugin upgrades
@@ -343,6 +345,26 @@ Thank You!
 {site_name}
 {site_url}
 ";
+$reschedule_template =
+"Dear {firstname} {lastname},
+
+An event you volunteered for has been rescheduled. New details are as follow:
+
+Event: {sheet_title} 
+Task/Item: {task_title}
+Date: {date}
+Start Time: {start_time}
+End Time: {end_time}
+{details_text}: {item_details}
+Item Quantity: {item_qty}
+
+If you have any questions, please contact:
+{contact_emails}
+
+Thank You!
+{site_name}
+{site_url}
+";
 $clear_template = 
 "Dear {firstname} {lastname},
 
@@ -378,6 +400,8 @@ Thank You!
                     'reminder2_email_subject' => '',
                     'reminder2_email_template' => '',
                     'reminder_email_limit' => "",
+                    'reschedule_email_subject' => 'Event Rescheduled',
+                    'reschedule_email_template' => $reschedule_template,
 	                'individual_emails' => false,
                     'admin_clear_emails' => false,
                     'no_chair_emails' => false,
@@ -664,6 +688,10 @@ Thank You!
 						'default' => 'yes'
 					],
 					'show_phone' => [
+						'type' => 'text',
+						'default' => 'no'
+					],
+					'show_email' => [
 						'type' => 'text',
 						'default' => 'no'
 					],

@@ -76,7 +76,6 @@ class PTA_SUS_Options {
             ?>
         </div>        
         <?php
-        return;
     }
 
     public function register_options() {
@@ -90,6 +89,7 @@ class PTA_SUS_Options {
 	    add_settings_field('suppress_duplicates', __('Suppress Duplicate Output?', 'pta_volunteer_sus'), array($this, 'suppress_duplicates_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('use_divs', __('Use divs?', 'pta_volunteer_sus'), array($this, 'use_divs_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('disable_css', __('Disable plugin CSS?', 'pta_volunteer_sus'), array($this, 'disable_css_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+	    add_settings_field('disable_user_signups', __('Disable User Signups List?', 'pta_volunteer_sus'), array($this, 'disable_user_signups_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('hide_volunteer_names', __('Hide volunteer names from public?', 'pta_volunteer_sus'), array($this, 'hide_volunteer_names_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('show_full_name', __('Show full name?', 'pta_volunteer_sus'), array($this, 'show_full_name_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_remaining', __('Consolidate remaining slots?', 'pta_volunteer_sus'), array($this, 'show_remaining_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
@@ -110,6 +110,7 @@ class PTA_SUS_Options {
 	    add_settings_field('no_global_overlap', __('Prevent Global Overlapping Signups?', 'pta_volunteer_sus'), array($this, 'no_global_overlap_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('enable_cron_notifications', __('Enable CRON Notifications?', 'pta_volunteer_sus'), array($this, 'enable_cron_notifications_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('detailed_reminder_admin_emails', __('Detailed Reminder Notifications?', 'pta_volunteer_sus'), array($this, 'detailed_reminder_admin_emails_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+        add_settings_field('skip_signups_check', __('Skip Signups Check?', 'pta_volunteer_sus'), array($this, 'skip_signups_check_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('show_expired_tasks', __('Show Expired Tasks?', 'pta_volunteer_sus'), array($this, 'show_expired_tasks_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('clear_expired_signups', __('Automatically clear expired signups?', 'pta_volunteer_sus'), array($this, 'clear_expired_signups_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
         add_settings_field('enable_signup_search', __('Enable Sign-up form live search?', 'pta_volunteer_sus'), array($this, 'enable_signup_search_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
@@ -136,6 +137,8 @@ class PTA_SUS_Options {
 	    add_settings_field('reminder2_email_subject', __('Reminder 2 email subject:', 'pta_volunteer_sus'), array($this, 'reminder2_email_subject_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 	    add_settings_field('reminder2_email_template', __('Reminder 2 email template:', 'pta_volunteer_sus'), array($this, 'reminder2_email_template_textarea_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
         add_settings_field('reminder_email_limit', __('Max Reminders per Hour:', 'pta_volunteer_sus'), array($this, 'reminder_email_limit_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
+        add_settings_field('reschedule_email_subject', __('Reschedule email subject:', 'pta_volunteer_sus'), array($this, 'reschedule_email_subject_text_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
+        add_settings_field('reschedule_email_template', __('Reschedule email template:', 'pta_volunteer_sus'), array($this, 'reschedule_email_template_textarea_input'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 	    add_settings_field('individual_emails', __('Separate CC/BCC to individual TO emails?', 'pta_volunteer_sus'), array($this, 'individual_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 	    add_settings_field('admin_clear_emails', __('Send emails when clear from admin?', 'pta_volunteer_sus'), array($this, 'admin_clear_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
 	    add_settings_field('no_chair_emails', __('Disable chair emails?', 'pta_volunteer_sus'), array($this, 'no_chair_emails_checkbox'), 'pta_volunteer_sus_email', 'pta_volunteer_email');
@@ -243,6 +246,7 @@ class PTA_SUS_Options {
             'details_required' => 'bool',
             'use_divs' => 'bool',
             'disable_css' => 'bool',
+            'disable_user_signups' => 'bool',
             'show_full_name' => 'bool',
             'suppress_duplicates' => 'bool',
             'show_remaining_slots_csv_export' => 'bool',
@@ -251,7 +255,8 @@ class PTA_SUS_Options {
 		    'admin_only_settings' => 'bool',
             'disable_datei18n' => 'bool',
             'disable_grouping' => 'bool',
-            'show_all_slots_for_all_data' => 'bool'
+            'show_all_slots_for_all_data' => 'bool',
+            'skip_signups_check' => 'bool'
     		);
     	return $this->validate_options($inputs, $fields, $options);
     }
@@ -271,6 +276,8 @@ class PTA_SUS_Options {
 		    'reminder2_email_subject' => 'text',
 		    'reminder2_email_template' => 'textarea',
             'reminder_email_limit' => 'integer',
+            'reschedule_email_subject' => 'text',
+            'reschedule_email_template' => 'textarea',
 		    'individual_emails' => 'bool',
             'admin_clear_emails' => 'bool',
 		    'no_chair_emails' => 'bool',
@@ -418,6 +425,11 @@ class PTA_SUS_Options {
 		echo '<em> '. __('Subject line for signup reminder #2 email messages. LEAVE BLANK to use same subject template (above) for both reminders. Template tags can be used.', 'pta_volunteer_sus') . '</em>';
 	}
 
+    public function reschedule_email_subject_text_input() {
+        echo '<input id="reschedule_email_subject" name="pta_volunteer_sus_email_options[reschedule_email_subject]" size="60" type="text" value="'.esc_attr($this->email_options["reschedule_email_subject"]).'" />';
+        echo '<em> '. __('Subject line for reschedule email messages. Template tags can be used.', 'pta_volunteer_sus') . '</em>';
+    }
+
     public function reminder_email_limit_text_input() {
         echo "<input id='reminder_email_limit' name='pta_volunteer_sus_email_options[reminder_email_limit]' size='5' type='text' value='{$this->email_options['reminder_email_limit']}' />";
         echo '<em> '. __('Max # of reminder emails to send out in a hour. Leave blank or zero for no limit.', 'pta_volunteer_sus') . '</em>';
@@ -546,6 +558,19 @@ class PTA_SUS_Options {
                value="1" <?php echo $checked; ?> />
 		<?php
 		echo __( 'YES.', 'pta_volunteer_sus' ) . ' <em> ' . __( 'When checked, the plugin will NOT queue up its own CSS style sheet.', 'pta_volunteer_sus' ) . '</em>';
+	}
+
+	public function disable_user_signups_checkbox() {
+		if ( isset( $this->main_options['disable_user_signups'] ) && true === $this->main_options['disable_user_signups'] ) {
+			$checked = 'checked="checked"';
+		} else {
+			$checked = '';
+		}
+		?>
+        <input name="pta_volunteer_sus_main_options[disable_user_signups]" type="checkbox"
+               value="1" <?php echo $checked; ?> />
+		<?php
+		echo __( 'YES.', 'pta_volunteer_sus' ) . ' <em> ' . __( "When checked, the list that shows the loggged in user's signups will NOT be shown below the list of signup sheets. You can then use the separate shortcode for the user signups list to display that list anywhere you wish.", 'pta_volunteer_sus' ) . '</em>';
 	}
 
     public function hide_contact_info_checkbox() {
@@ -690,6 +715,18 @@ class PTA_SUS_Options {
         <input name="pta_volunteer_sus_main_options[detailed_reminder_admin_emails]" type="checkbox" value="1" <?php echo $checked; ?> />
         <?php
         echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Admin reminder emails notification will include the message body of all reminders sent, useful for troubleshooting.', 'pta_volunteer_sus').'</em>';
+    }
+
+    public function skip_signups_check_checkbox() {
+        if(isset($this->main_options['skip_signups_check']) && true === $this->main_options['skip_signups_check']) {
+            $checked = 'checked="checked"';
+        } else {
+            $checked = '';
+        }
+        ?>
+        <input name="pta_volunteer_sus_main_options[skip_signups_check]" type="checkbox" value="1" <?php echo $checked; ?> />
+        <?php
+        echo __('YES.', 'pta_volunteer_sus') . ' <em> '. __('Skip the check that compares current task signup count against the task quantity entered on the Admin edit tasks page. This will allow you to change the quantity for a task to a number lower than the number already signed up (useful if you want to save old signups for a recurring task, but change the quantity for future occurrences). NOTE: This will also skip the check for existing signups when you remove a task from a sheet! If you remove the task, you will no longer be able to view any signups for that tasks (even though they are still in the signups table).', 'pta_volunteer_sus').'</em>';
     }
 
     public function show_expired_tasks_checkbox() {
@@ -900,6 +937,15 @@ class PTA_SUS_Options {
 		echo '<br />' . __('Reminder #2 email sent to volunteers. LEAVE BLANK to use the same (first) message template for both reminders', 'pta_volunteer_sus');
 		echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {task_description} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
 	}
+
+    public function reschedule_email_template_textarea_input() {
+        echo "<textarea id='reschedule_email_template' name='pta_volunteer_sus_email_options[reschedule_email_template]' cols='55' rows='15' >";
+        echo esc_textarea( $this->email_options['reschedule_email_template'] );
+        echo '</textarea>';
+        echo '<br />' . __('Reschedule email sent to volunteers. Template tags will show the new dates and times.', 'pta_volunteer_sus');
+        echo '<br />' . __('Reschedule emails will be sent hourly via the same CRON job and limits set for reminder emails.', 'pta_volunteer_sus');
+        echo '<br />' . __('Available Template Tags: ', 'pta_volunteer_sus') . '{sheet_title} {sheet_details} {task_title} {task_description} {date} {start_time} {end_time} {details_text} {item_details} {item_qty} {firstname} {lastname} {phone} {email} {contact_emails} {contact_names} {site_name} {site_url}';
+    }
 
     public function clear_email_template_textarea_input() {
         echo "<textarea id='clear_email_template' name='pta_volunteer_sus_email_options[clear_email_template]' cols='55' rows='15' >";
