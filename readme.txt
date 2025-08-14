@@ -4,14 +4,19 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: Volunteer, Volunteers, Sign Up, Signup, Events
 Requires at least: 6.0
 Requires PHP: 7.4
-Tested up to: 6.7.1
+Tested up to: 6.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Stable tag: trunk
+Stable tag: 5.5.9
 
 Easily create and manage sign-up sheets for activities and events, while protecting the privacy of the volunteers' personal information.
 
 == Description ==
+**IMPORTANT!! This wordpress.org version is NO LONGER SUPPORTED!**
+The wordpress.org SVN repo was corrupted in February 2025, and I was locked out from releasing updates for more than 6 months.
+I have moved the plugin, which remains free, to my own server, as well as making it publicly available on GitHub, and am using my own updater system for automatic updates. It's much easier to maintain and update on my own server using GitHub than it is with the wordpress.org SVN system.
+Please visit the following link for more info and to download the latest stable version.
+<https://stephensherrardplugins.com/plugins/pta-volunteer-sign-up-sheets/>
 
 **PLEASE DO NOT USE THE SUPPORT FORUM FOR FEATURE REQUESTS!!**
 You may submit new features here:
@@ -40,7 +45,7 @@ Read the documentation here:
 *   You can optionally enter a description for each task (in addition to the main content area for the whole sheet) that will be shown above the task signup table for each task (when not empty)
 *	The ability to allow duplicate signups on a per task basis, changing the label for the item details form field on a per task/item basis, as well as allowing volunteers to specify quantities on a per task/item basis.
 *   Easily create volunteer sign-up sheets with multiple tasks/items for each
-*	Supports Single, Recurring, Ongoing or Multi-Day Events
+*	Supports Single, Recurring, Ongoing, or Multi-Day Events
 *  	All Sheets can be hidden from the public (visible only to logged in users)
 *   No volunteer contact info is shown to the public (emails and phone are always hidden). Default public view shows only first name and last name for filled spots, but you can optionally show the full name, and there is also an option to simply show "Filled" for filled spots.
 *   Hidden spambot field helps prevent automatic spambot form submissions
@@ -76,7 +81,7 @@ Use the Sign Up Sheets block, or the [pta_sign_up_sheet] shortcode, for a main s
 
 There is an Upcoming Event block, and sidebar widget, to show upcoming volunteer events and how many spots still need to be filled for each, linked to each individual sign-up sheet. You can choose whether to show Ongoing type events in the widget, and if they should be at the top or bottom of the list (since they don't have dates associated with them).
 
-Admin users can view sign-ups for each sheet, and add, edit, or clear any spots with a simple link. Each sheet can also be exported to Excel, CSV, PDF or Print formats. Admin side signups are displayed using the jQuery DataTables plugin, which allows sorting, filtering, searching, and showing/hiding columns, so you can arrange the data anyway you want before exporting or printing.
+Admin users can view sign-ups for each sheet, and add, edit, or clear any spots with a simple link. Each sheet can also be exported to Excel, CSV, PDF, or Print formats. Admin side signups are displayed using the jQuery DataTables plugin, which allows sorting, filtering, searching, and showing/hiding columns, so you can arrange the data anyway you want before exporting or printing.
 
 Committee/Event contact info can be entered for each sheet, or, if you are using the PTA Member Directory plugin, you can select one of the positions from the directory as the contact. When a user signs up, a confirmation email is sent to the user as well as a notification email to the contacts for that event (can be optionally disabled).
 
@@ -96,6 +101,7 @@ Much more! Read the documentation for all the current features.
 
 **Available Extensions:**
 
+*   [Volunteer Sign Up Sheets Waitlists](https://stephensherrardplugins.com/plugins/volunteer-sign-up-sheets-waitlists/) - Never turn away willing volunteers again. Automatically manage waitlists when tasks fill up and automatically sign-up or notify people when spots open. Perfect for classes, events, and any sign-up sheet where demand exceeds capacity.
 *   [Volunteer Sign Up Sheets Customizer](https://stephensherrardplugins.com/plugins/pta-volunteer-sign-up-sheets-customizer/) - Edit all public facing text displays. Customize the styling of sheet/task list tables. Create custom Layout Templates that can be assigned on a per sheet basis, to display only the columns you want in the order that you want them. Create custom emails for any email type that can be assigned on a per sheet basis, and much more!
 *   [Volunteer Sign Up Sheets Custom Fields](https://stephensherrardplugins.com/plugins/pta-volunteer-sign-up-sheets-custom-fields/) - Create custom fields that can be used to display additional info for sheets and/or tasks, and can also be used to collect (and optionally display) additional information from users when they sign up for a task/item.
 *   [Volunteer Sign Up Sheets Calendar Display](https://stephensherrardplugins.com/plugins/pta-volunteer-sign-up-sheets-calendar-display/) - Display your events and signups in one or more custom calendars, with a variety of display options.
@@ -161,6 +167,79 @@ This alone will not make your site GDPR compliant. You will need to study up on 
 If your site is going to be affected by GDPR, then you should contact a lawyer to make sure you do everything needed to be in compliance.
 
 == Changelog ==
+**Version 5.5.9**
+*   LAST RELEASE AT wordpress.org. The wordpress.org version is NO LONGER SUPPORTED due to a corrupted SVN and being locked out for over 6 months while not being able to release updates there
+*   Visit https://stephensherrardplugins.com/plugins/pta-volunteer-sign-up-sheets/ for more info and to download the latest stable release!
+*   Contains several small bug fixes and a minor security patch.
+*   Tested with PHP 8.4.11 and WordPress 6.8.2
+
+**Version 5.5.5**
+*   Properly sanitize/escape values in the Upcoming Events widget.
+*   Rework the loading of classes to prevent PHP notices of the translation text domains being loaded too early
+*   CSS fix for sheet header row when using the Divs display option
+*   Fix signup form validation to allow the number zero ("0") to be entered in item details field when the field is required.
+*   Added updater function to serve updates from the public GitHub repository. Updates will no longer be available from the WordPress plugin repository.
+*   Tested with PHP 8.4.7 and WordPress 6.8.1
+
+**Version 5.5.4**
+*   Added hooks and parameter to the add signup function to allow extensions to bypass the redirect function after a signup is processed
+*   Tested with PHP 8.4.5 and WordPress 6.7.2
+
+**Version 5.5.3**
+*   Remove extraneous div closing tag that was messing up the User Signups List display when using Divs instead of tables.
+*   Tested with PHP 8.4.5 and WordPress 6.7.2
+
+**Version 5.5.2**
+*   Update for the data class add_signup function to work better with the Waitlists extension.
+*   Tested with PHP 8.4.2 and WordPress 6.7.2
+
+**Version 5.5.1**
+*   Fixed typo in the closing "tbody" tag in the signup sheet tables template that could affect the display of Multi-day or Recurring sheets with some themes.
+*   Tested with PHP 8.4.2 and WordPress 6.7.2
+
+**Version 5.5.0**
+*   Added new template tags for emails.
+*   Refactored template tag class to use separate functions for signup, task, and sheet tags, making it easier for extensions to utilize for specific objects.
+*   Improved the template tag helper to show tag copied notice even when the page is scrolled down, added a close icon, and also made it so the helper can be closed with the ESC key.
+*   Removed the list of available template tags under each email template editor now that additional tags are available and are more easily accessible with the template tags helper.
+*   Tested with PHP 8.4.2 and WordPress 6.7.2
+
+**Version 5.4.0**
+*   Add a Template Tags Helper feature, and class, to help with the creation of template tags for use in email templates. Extensions can also register their own template tags with the class.
+*   The Template Tags helper will appear at the top right of admin pages where you create email templates, and allow you to quickly search template tags and copy them to the clipboard just by clicking on them. Extensions will be updated after this to add their own template tags.
+*   All the new public text strings for the validation system, as well as some previously unregistered text strings, are now registered with the new text registry class in version 4.0.0 of the Customizer extension.
+*   Fix for {contact_emails} template tag always returning "N/A".
+*   Changed the "# Needed" field on the add/edit Tasks page to be a number input instead of a text input, now that all modern browsers support number inputs.
+*   Updated and modernized the javascript for adding/removing task rows on the Add/Edit Tasks page.
+*   Tested with PHP 8.4.2 and WordPress 6.7.2
+
+**Version 5.3.1**
+*   Fixed the {validation_link} template tag for signup validation emails which was broken in 5.3.0 after separating out the email template tag functions into its own separate class.
+*   Tested with PHP 8.4.2 and WordPress 6.7.2
+
+**Version 5.3.0**
+*   Separated out the email template tag functions into its own static class to be more accessible and extendable by extensions.
+*   Updated javascript/jQuery files to more modern standards.
+*   Minor HTML change for filter hooks on User Signups List for proper formatting for extensions that add columns after the "Clear" column.
+*   Switched to vanilla js autocomplete function instead of jQuery UI Autocomplete for better efficiency, and registered the script for use in extensions (shared by Calendar extension). This is only used to allow admins or Signup Sheet managers to signup other people via live search on the public side signup form in the main plugin and the calendar extension.
+*   Tested with PHP 8.4.2 and WordPress 6.7.2
+
+**Version 5.2.2**
+*   Bug fix for javascript browser confirmation when clearing a signup. Was still clearing the signup even if the user clicked "Cancel" in the confirmation box.
+*   Tested with PHP 8.4.2 and WordPress 6.7.1
+
+**Version 5.2.1**
+*   Updated the User Signups List code to properly show clear links based on the new clear hours option, if it is changed to hours instead of days for a sheet.
+*   Added link to new Waitlists extension on the admin "Add Ons" page
+*   Tested with PHP 8.4.2 and WordPress 6.7.1
+
+**Version 5.2.0**
+*   New option on sheets to select if the clear time should be treated as days (default) or hours. Days are now treated as 24 hours instead of a calendar day.
+*   The allow clear check function now will also look to see if the task has a start time, and if so, will base the allowed clear time calculation on the date and start time. If no start time, it defaults to midnight (time zero) of the signup date.
+*   Bug fix for clear link showing to logged-in users for other user's signups
+*   Minor code consolidation and optimization
+*   Tested with PHP 8.4.2 and WordPress 6.7.1
+
 **Version 5.1.2**
 *   Minor change to the blocks build script to include a required WordPress dependency, that could cause the block editor to crash if you tried to edit a page with the old/legacy Sign Up Sheets block. If other blocks loaded by the editor include the dependency, then the editor will crash.
 *   Tested with PHP 8.4.2 and WordPress 6.7.1

@@ -39,6 +39,7 @@ class PTA_SUS_Data
                     'reminder1_days' => 'int',
                     'reminder2_days' => 'int',
                     'clear' => 'bool',
+					'clear_type' => 'text',
                     'clear_days' => 'int',
                     'no_signups' => 'bool',
 	                'duplicate_times' => 'bool',
@@ -1027,7 +1028,7 @@ class PTA_SUS_Data
         $clean_fields['task_id'] = $task_id;
         // Set user from email if they weren't logged in and if there is an account with that email
         // if they were logged in and not manager, take the current wp id as value
-        if (is_user_logged_in() && !current_user_can('manage_signup_sheets')) {
+        if (empty($clean_fields['user_id']) && is_user_logged_in() && !current_user_can('manage_signup_sheets')) {
             $clean_fields['user_id'] = get_current_user_id();
         }
         if (!isset($clean_fields['user_id']) || empty($clean_fields['user_id'])) {
@@ -1078,9 +1079,9 @@ class PTA_SUS_Data
         // wpdb->insert does all necessary sanitation before inserting into database
         // $fields were also validated before this function was called
         $result=$this->wpdb->insert($this->tables['signup']['name'], $clean_fields);
-	if ($result !== false)
-		return $this->wpdb->insert_id;
-	else
+		if ($result !== false) {
+			return $this->wpdb->insert_id;
+		}
 		return false;
     }
     
@@ -1255,6 +1256,9 @@ class PTA_SUS_Data
         foreach ($this->tables['sheet']['allowed_fields'] AS $field=>$nothing) {
             if ('title' == $field) {
                 $new_fields['sheet_title'] = $sheet['title'] . ' Copy';
+            } elseif('visible' == $field) {
+				// make copied sheets hidden until admin can edit them
+				$new_fields['sheet_visible'] = false;
             } else {
                 $new_fields['sheet_'.$field] = $sheet[$field];
             }
@@ -1318,6 +1322,9 @@ class PTA_SUS_Data
                 $new_fields['sheet_first_date'] = $first_date;
             } elseif('last_date' == $field) {
                 $new_fields['sheet_last_date'] = $last_date;
+            } elseif('visible' == $field) {
+	            // make copied sheets hidden until admin can edit them
+	            $new_fields['sheet_visible'] = false;
             } else {
                 $new_fields['sheet_'.$field] = $sheet[$field];
             }
